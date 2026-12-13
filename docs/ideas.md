@@ -11,6 +11,7 @@ and a link to the spec.
 | [IDEA-001](#idea-001--extended-statistics-for-admins) | Extended statistics for admins | 💡 new | 2026-11-22 | — |
 | [IDEA-002](#idea-002--telegram-alert-when-the-autoria-package-runs-out) | Telegram alert when the AUTO.RIA package runs out | 🚧 in progress | 2026-11-22 | `specs/009-autoria-package-alert/` (branch `009-autoria-package-alert`) |
 | [IDEA-003](#idea-003--session-security-follow-ups) | Session security follow-ups | 💡 new | 2026-11-22 | — |
+| [IDEA-004](#idea-004--mcp-server-for-ai-assistants) | MCP server for AI assistants | 💡 new | 2026-12-07 | — |
 
 ---
 
@@ -113,3 +114,42 @@ renewed by hand in the cabinet.
 - [ ] Show the city by IP (`stevebauman/location` is installed) instead of the raw IP in the login alert.
 - [ ] Remove the member's FCM tokens when all sessions are ended, so a stolen device stops getting pushes.
 - [ ] If production is behind a proxy or Cloudflare, configure `trustProxies` so `$request->ip()` is the client's IP (today no proxies are trusted).
+
+---
+
+## IDEA-004 — MCP server for AI assistants
+
+**Status:** 💡 new · **Added:** 2026-12-07
+
+An MCP (Model Context Protocol) server, so AI assistants (Claude Code, Claude Desktop, Cursor,
+ChatGPT) can read club data and, later, take actions in it, under the same Sanctum auth and roles as
+the API.
+
+### Compatibility (checked 2026-12-07)
+- The official package is `laravel/mcp`. Its 1.x line requires Laravel 12.41+; the 0.x line up to `0.9.7` supports Laravel 11.45.3+. The project is on Laravel 11.47, PHP 8.3 (Sail).
+- A dry run of `composer require laravel/mcp:^0.9 -W` on a copy of `composer.json` resolves: `laravel/mcp v0.9.7`, a standalone `illuminate/json-schema` v12, and `laravel/framework` 11.47 → 11.57 (within `^11.9`). `-W` also bumps many other packages, so install it as a separate step and run the test suite.
+- Moving to `laravel/mcp` 1.x means upgrading to Laravel 12 first.
+
+### Shape
+- `app/Mcp/Servers/ClubServer.php`, plus one class per tool in `app/Mcp/Tools/`.
+- `routes/ai.php`: `Mcp::web('/mcp', ClubServer::class)->middleware(['auth:sanctum', 'role:admin'])`.
+- Clients that allow a custom header (Claude Code, Cursor, …) connect with `Authorization: Bearer <Sanctum token>`. A claude.ai or mobile Claude connector needs OAuth (`laravel/mcp` supports it through Passport); that is a separate step.
+- Local development: `Mcp::local(...)` (stdio through artisan) against the dev database.
+- Tools call the existing `app/Eloquent/*` helpers and API Resources instead of duplicating controller logic.
+
+### Tool candidates (read-only first)
+- [ ] `search_members`: members by name, phone, Telegram nickname or car (`UserEloquent::search`, the `/user/search` logic).
+- [ ] `find_car`: a car and its owner by licence plate, including personalised plates, and whether it is listed for sale (`CarEloquent::search`, the `/car/search` logic).
+- [ ] `finance_stats`: a member's contributions and season stats (`FinanceStatisticsEloquent`).
+- [ ] `pending_registrations`: membership applications awaiting a decision (`RegistrationEloquent`).
+- [ ] `upcoming_events`: the event calendar (`Event`, `CalendarController`).
+- [ ] `chat_digest`: the main-chat digest for a date (`daily_digests`).
+
+### Later: write actions
+- Approve a registration, create an event, run a draw. Only after the read-only version proves useful, each behind its own role check.
+
+### Risks and open questions
+- Personal data (phones, `telegram_id`, finances) goes to a third-party AI provider: start read-only, admin-only, with a minimal set of fields.
+- owen-it auditing does not record reads, so log tool calls separately (who, which tool, arguments).
+- YAGNI (constitution): start with 3–4 tools, not a mirror of the whole API.
+- To decide: who gets access (only `admin`, or also `head-copywriter`)? Stay on Laravel 11 with `laravel/mcp` 0.9, or upgrade to Laravel 12 first and use 1.x?

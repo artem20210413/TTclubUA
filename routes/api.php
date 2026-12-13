@@ -13,6 +13,7 @@ use App\Http\Controllers\EventController;
 use App\Http\Controllers\ExternalCarsController;
 use App\Http\Controllers\FcmTokenController;
 use App\Http\Controllers\GoodsController;
+use App\Http\Controllers\HomeBannerController;
 use App\Http\Controllers\HomePageController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\MediaController;
@@ -53,6 +54,7 @@ Route::delete('/delete-account', [UserController::class, 'deleteAccount'])->midd
 Route::get('/app-config/{platform}', [AppConfigController::class, 'check'])->middleware(['auth:sanctum']);
 
 Route::get('/homepage-data', [HomePageController::class, 'homepageData'])->middleware(['auth:sanctum']);
+Route::get('/home-banners', [HomeBannerController::class, 'index'])->middleware(['auth:sanctum']);
 Route::get('/system/user-stats', [SystemController::class, 'systemUserStats'])->middleware(['auth:sanctum', 'role:' . \App\Enum\EnumUserRoles::ADMIN->value . ',' . \App\Enum\EnumUserRoles::HEAD_COPYWRITER->value]);
 
 Route::get('/user/export', [UserController::class, 'export'])->middleware(['auth:sanctum', 'role:admin']);

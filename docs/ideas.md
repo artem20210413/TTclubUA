@@ -109,7 +109,7 @@ renewed by hand in the cabinet.
 **Status:** 💡 new · **Added:** 2026-11-22 · **Origin:** left out of `specs/010-revoke-sessions-tg/` (login alert with the "Це не я — завершити всі сесії" button)
 
 - [ ] End other sessions when the password is changed through the bot's `/setpassword` (the API `change-password` already does; the bot does not). Decide whether the bot change should also end the current app session.
-- [ ] Session expiry: Sanctum tokens never expire (`config/sanctum.php` `expiration => null`); for example 90 days.
+- [x] Session expiry: done in `fix/deactivated-user-sessions` — a token expires after `SANCTUM_INACTIVITY_DAYS` (90) days without use; deactivation ends all sessions; deactivated users' tokens are rejected.
 - [ ] On "Так", also reset the password (random password, code-only login until `/setpassword`).
 - [ ] Show the city by IP (`stevebauman/location` is installed) instead of the raw IP in the login alert.
 - [ ] Remove the member's FCM tokens when all sessions are ended, so a stolen device stops getting pushes.

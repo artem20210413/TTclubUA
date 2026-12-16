@@ -52,13 +52,13 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements AuditableContract, HasMedia
 {
     use HasApiTokens;
+
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory;
+
     use HasProfilePhoto;
     use HasRoles;
-
     use InteractsWithMedia;
-
     use Notifiable;
     use \OwenIt\Auditing\Auditable;
 
@@ -125,6 +125,17 @@ class User extends Authenticatable implements AuditableContract, HasMedia
             'password' => 'hashed',
             'is_tt' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Deactivation (admin toggle, leaving the club chat, deleting the account) ends every
+        // session at once, whichever code path saved it.
+        static::updated(function (User $user) {
+            if ($user->wasChanged('active') && ! $user->active) {
+                $user->tokens()->delete();
+            }
+        });
     }
 
     public function getLoginCodeCacheKey(): string

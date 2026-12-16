@@ -20,6 +20,7 @@ Backend for the Ukrainian **Audi TT owners' club**. It serves the club's mobile 
   - join/leave tracking in the main club chat (activates/deactivates accounts), welcome message;
   - daily AI digest of the main chat (Google Gemini), birthdays, monthly mention stats, pinned messages;
   - system-error alerts to a dedicated chat.
+- **App sessions** (Sanctum tokens): a session expires after `SANCTUM_INACTIVITY_DAYS` days without use (90 by default; active members are not logged out). Deactivating a member (by an admin, by leaving the main club chat, or deleting the account) ends all their sessions, and a deactivated member's token is rejected on every request (401).
 - **Push notifications** via Firebase Cloud Messaging.
 
 ## Tech stack
@@ -71,6 +72,7 @@ Besides the standard Laravel variables (`APP_*`, `DB_*`, `CACHE_STORE`, `QUEUE_C
 | `TELEGRAM_CHAT_SYSTEM_ERRORS` | System error alerts |
 | `TELEGRAM_CHAT_TEST_BOT_2` | Test chat. With `APP_ENV=local` **all** messages go here instead of real chats |
 | `LOGIN_CODE_MAX_ATTEMPTS` | Wrong login-code attempts allowed before the code is revoked (default 5) |
+| `SANCTUM_INACTIVITY_DAYS` | An app session (Sanctum token) stops working after this many days without use (default 90, `0` = never); stale tokens are deleted daily by `tokens:prune-inactive` |
 | `GEMINI_API_KEY` | Daily digest summarization |
 | `FIREBASE_CREDENTIALS` | Path to the Firebase service-account JSON (push notifications) |
 | `MONOBANK_TOKEN`, `MONOBANK_JAR_ID` | Monobank jar for membership fees |

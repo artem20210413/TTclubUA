@@ -21,16 +21,17 @@ class UpdateCarRequest extends FormRequest
      */
     public function rules(): array
     {
-        $carId = (int)$this->route('id');
+        $carId = (int) $this->route('id');
 
         return [
             'user_id' => 'nullable|exists:users,id',
             'gene_id' => 'nullable|exists:car_genes,id',
             'model_id' => 'nullable|exists:car_models,id',
+            'color_id' => 'nullable|exists:colors,id',
             'name' => 'nullable|string|max:255',
-            'vin_code' => 'nullable|string|max:64|unique:cars,vin_code,' . $carId,
-            'license_plate' => 'nullable|string|max:15|unique:cars,license_plate,' . $carId,
-            'personalized_license_plate' => 'nullable|string|max:20|unique:cars,personalized_license_plate,' . $carId,
+            'vin_code' => 'nullable|string|max:64|unique:cars,vin_code,'.$carId,
+            'license_plate' => 'nullable|string|max:15|unique:cars,license_plate,'.$carId,
+            'personalized_license_plate' => 'nullable|string|max:20|unique:cars,personalized_license_plate,'.$carId,
         ];
     }
 }

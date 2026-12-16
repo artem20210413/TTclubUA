@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enum\EnumTypeMedia;
+use App\Enum\EnumUserRoles;
 use App\Http\Controllers\Api\ApiException;
 use App\Http\Requests\Car\UpdateCarRequest;
 use Illuminate\Database\Eloquent\Model;
@@ -29,13 +30,12 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property bool|null $active
  * @property \Illuminate\Support\Carbon $created_at
  * @property \Illuminate\Support\Carbon $updated_at
- *
  * @property \App\Models\User $user
  * @property \App\Models\CarGene $gene
  * @property \App\Models\CarModel $model
  * @property \App\Models\Color $color
  */
-class Car extends Model implements HasMedia, AuditableContract
+class Car extends Model implements AuditableContract, HasMedia
 {
     use HasProfilePhoto;
     use InteractsWithMedia;
@@ -49,8 +49,9 @@ class Car extends Model implements HasMedia, AuditableContract
         static::deleting(function (Car $car) {
 
             $media = $car->getMedia(EnumTypeMedia::PHOTO_COLLECTION->value);
-            foreach ($media ?? [] as $item)
+            foreach ($media ?? [] as $item) {
                 $item->delete();
+            }
 
         });
     }
@@ -104,17 +105,15 @@ class Car extends Model implements HasMedia, AuditableContract
     }
 
     /**
-     * @param int $id
-     * @return Car
      * @throws ApiException
      */
-    static function findOrFail(int $id): Car
+    public static function findOrFail(int $id): Car
     {
         $car = Car::find($id);
 
-        if (!$car)
-            throw  new ApiException('Авто не існує', 0, 400);
-
+        if (! $car) {
+            throw new ApiException('Авто не існує', 0, 400);
+        }
 
         return $car;
     }
@@ -129,6 +128,7 @@ class Car extends Model implements HasMedia, AuditableContract
         $gen = $this?->gene->name ?? '-';
         $model = $this?->model->name ?? '-';
         $l = $this->getGeneralLicensePlate() ?? '-';
+
         return "$model $gen ($l)";
     }
 
@@ -136,7 +136,6 @@ class Car extends Model implements HasMedia, AuditableContract
     {
         return $this->hasMany(Mention::class, 'car_id');
     }
-
 
     public function isSale()
     {
@@ -148,5 +147,11 @@ class Car extends Model implements HasMedia, AuditableContract
     public function isMine(): bool
     {
         return $this->user_id === Auth::id();
+    }
+
+    /** Змінювати авто (дані, фото) може його власник або адміністратор. */
+    public function canBeEditedBy(User $user): bool
+    {
+        return (int) $this->user_id === (int) $user->id || $user->hasRoleEnum(EnumUserRoles::ADMIN);
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Http\Requests\User\LoginRequest;
 use App\Models\User;
+use App\Notifications\LoginLockedNotification;
 use Illuminate\Support\Facades\Notification;
 
 function attemptPasswordLogin($test, string $login, string $password)
@@ -74,4 +75,64 @@ test('the login case does not bypass the limit', function () {
     }
 
     attemptPasswordLogin($this, 'member@example.com', 'password')->assertStatus(429);
+});
+
+function failPasswordLoginTimes($test, string $login, int $times): void
+{
+    for ($i = 0; $i < $times; $i++) {
+        attemptPasswordLogin($test, $login, 'wrong-password');
+    }
+}
+
+test('a member gets a telegram message when the password login gets locked', function () {
+    $user = User::factory()->create(['telegram_id' => 4343]);
+
+    failPasswordLoginTimes($this, $user->email, LoginRequest::MAX_ATTEMPTS - 1);
+    Notification::assertNotSentTo($user, LoginLockedNotification::class);
+
+    attemptPasswordLogin($this, $user->email, 'wrong-password')->assertUnauthorized();
+
+    Notification::assertSentToTimes($user, LoginLockedNotification::class, 1);
+    Notification::assertSentTo($user, LoginLockedNotification::class, function ($notification) use ($user) {
+        $text = $notification->toTelegram($user)->text;
+
+        return str_contains($text, 'Невдалі спроби входу')
+            && str_contains($text, 'Хтось '.LoginRequest::MAX_ATTEMPTS.' разів')
+            && str_contains($text, 'IP: 127.0.0.1')
+            && str_contains($text, '/setpassword');
+    });
+});
+
+test('attempts during the lock send no more messages', function () {
+    $user = User::factory()->create(['telegram_id' => 4343]);
+
+    failPasswordLoginTimes($this, $user->email, LoginRequest::MAX_ATTEMPTS + 3);
+
+    Notification::assertSentToTimes($user, LoginLockedNotification::class, 1);
+});
+
+test('a member is told about lockouts at most once an hour', function () {
+    $user = User::factory()->create(['telegram_id' => 4343]);
+
+    failPasswordLoginTimes($this, $user->email, LoginRequest::MAX_ATTEMPTS);
+    $this->travel(2)->minutes();
+    failPasswordLoginTimes($this, $user->email, LoginRequest::MAX_ATTEMPTS);
+
+    Notification::assertSentToTimes($user, LoginLockedNotification::class, 1);
+
+    $this->travel(61)->minutes();
+    failPasswordLoginTimes($this, $user->email, LoginRequest::MAX_ATTEMPTS);
+
+    Notification::assertSentToTimes($user, LoginLockedNotification::class, 2);
+});
+
+test('no lockout message without telegram, for a deactivated member or an unknown login', function () {
+    $noTelegram = User::factory()->create(['telegram_id' => null]);
+    $deactivated = User::factory()->create(['telegram_id' => 4343, 'active' => 0]);
+
+    failPasswordLoginTimes($this, $noTelegram->email, LoginRequest::MAX_ATTEMPTS);
+    failPasswordLoginTimes($this, $deactivated->email, LoginRequest::MAX_ATTEMPTS);
+    failPasswordLoginTimes($this, 'nobody@example.com', LoginRequest::MAX_ATTEMPTS);
+
+    Notification::assertNothingSent();
 });

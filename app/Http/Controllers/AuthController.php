@@ -11,10 +11,13 @@ use App\Http\Resources\User\UserResource;
 use App\Models\User;
 use App\Notifications\AuthCodeNotification;
 use App\Notifications\LoginCodeRevokedNotification;
+use App\Notifications\LoginLockedNotification;
 use App\Notifications\LoginSuccessNotification;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -25,6 +28,9 @@ use function Illuminate\Support\defer;
 
 class AuthController extends Controller
 {
+    // Повідомлення про блокування входу за паролем — не частіше одного на учасника за цей час.
+    private const LOCKOUT_ALERT_COOLDOWN_MINUTES = 60;
+
     public function __construct()
     {
         //        $this->middleware('permission:create post', ['only' => ['create', 'store']]);
@@ -80,7 +86,7 @@ class AuthController extends Controller
             }
 
             if (! Auth::attempt($credentials)) {
-                RateLimiter::hit($throttleKey);
+                $this->registerFailedLogin($request, $fieldType, $login, $env);
 
                 throw new ApiException('Invalid login details', 0, 401);
             }
@@ -88,7 +94,7 @@ class AuthController extends Controller
             $user = Auth::user();
             if (! $user->active) {
                 Auth::logout();
-                RateLimiter::hit($throttleKey);
+                $this->registerFailedLogin($request, $fieldType, $login, $env);
 
                 throw new ApiException('Invalid login details', 0, 401);
             }
@@ -294,14 +300,52 @@ class AuthController extends Controller
      */
     private function sendLoginAlert(User $user, string $method, string $platform, ?string $ip): void
     {
-        $notification = new LoginSuccessNotification($method, $platform, $ip, now());
+        $this->notifyAfterResponse($user, new LoginSuccessNotification($method, $platform, $ip, now()));
+    }
 
+    /**
+     * Рахує невдалу спробу входу за паролем. На останній дозволеній спробі пише в лог і повідомляє
+     * власника логіна в Telegram (лише активного й з прив'язаним Telegram, не частіше LOCKOUT_ALERT_COOLDOWN_MINUTES).
+     */
+    private function registerFailedLogin(LoginRequest $request, string $fieldType, string $login, string $platform): void
+    {
+        if (RateLimiter::hit($request->throttleKey()) !== LoginRequest::MAX_ATTEMPTS) {
+            return;
+        }
+
+        $user = User::query()->where($fieldType, $login)->first();
+
+        Log::warning('Вхід за паролем заблоковано: перевищено кількість спроб', [
+            'user_id' => $user?->id,
+            'ip_адреса' => $request->ip(),
+        ]);
+
+        if (! $user?->active || ! $user->telegram_id) {
+            return;
+        }
+
+        if (! Cache::add("login-locked-alert:{$user->id}", true, now()->addMinutes(self::LOCKOUT_ALERT_COOLDOWN_MINUTES))) {
+            return;
+        }
+
+        $this->notifyAfterResponse(
+            $user,
+            new LoginLockedNotification(LoginRequest::MAX_ATTEMPTS, $platform, $request->ip(), now()),
+        );
+    }
+
+    /**
+     * Надсилає повідомлення вже після відповіді, щоб вхід не чекав на Telegram; помилки лише логуються.
+     * always(): без нього Laravel не виконує відкладене для відповідей 4xx, а блокування — це 401.
+     */
+    private function notifyAfterResponse(User $user, Notification $notification): void
+    {
         defer(function () use ($user, $notification) {
             try {
                 $user->notify($notification);
             } catch (\Throwable $e) {
-                Log::error('Не вдалося надіслати повідомлення про вхід: '.$e->getMessage(), ['user_id' => $user->id]);
+                Log::error('Не вдалося надіслати повідомлення '.class_basename($notification).': '.$e->getMessage(), ['user_id' => $user->id]);
             }
-        });
+        })->always();
     }
 }

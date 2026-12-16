@@ -55,7 +55,7 @@ Route::get('/app-config/{platform}', [AppConfigController::class, 'check'])->mid
 
 Route::get('/homepage-data', [HomePageController::class, 'homepageData'])->middleware(['auth:sanctum']);
 Route::get('/home-banners', [HomeBannerController::class, 'index'])->middleware(['auth:sanctum']);
-Route::get('/system/user-stats', [SystemController::class, 'systemUserStats'])->middleware(['auth:sanctum', 'role:' . \App\Enum\EnumUserRoles::ADMIN->value . ',' . \App\Enum\EnumUserRoles::HEAD_COPYWRITER->value]);
+Route::get('/system/user-stats', [SystemController::class, 'systemUserStats'])->middleware(['auth:sanctum', 'role:' . \App\Enum\EnumUserRoles::ADMIN->value . '|' . \App\Enum\EnumUserRoles::HEAD_COPYWRITER->value]);
 
 Route::get('/user/export', [UserController::class, 'export'])->middleware(['auth:sanctum', 'role:admin']);
 Route::post('/user/profile-picture', [MediaController::class, 'updateProfilePicture'])->middleware('auth:sanctum');

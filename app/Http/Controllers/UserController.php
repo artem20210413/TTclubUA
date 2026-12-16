@@ -6,6 +6,7 @@ use App\Eloquent\UserEloquent;
 use App\Enum\EnumTelegramEvents;
 use App\Exports\UserExport;
 use App\Http\Controllers\Api\ApiException;
+use App\Http\Requests\User\UpdateUserByAdminRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\Car\CarResource;
 use App\Http\Resources\User\UserResource;
@@ -80,13 +81,17 @@ class UserController extends Controller
         }
     }
 
-    public function updateById(int $id, UpdateUserRequest $request)
+    public function updateById(int $id, UpdateUserByAdminRequest $request)
     {
         try {
             /** @var User $user */
             $user = User::findOrFail($id);
 
             $user->updateCustom($request);
+
+            if ($request->has('roles')) {
+                $user->syncRolesByAdmin((array) $request->validated('roles'));
+            }
 
             return success(message: 'Користувача успішно оновлено', data: ['user' => new UserResource($user)]);
 

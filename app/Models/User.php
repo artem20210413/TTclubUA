@@ -187,17 +187,24 @@ class User extends Authenticatable implements AuditableContract, HasMedia
         if ($request->filled('cities')) {
             $this->cities()->sync($request->cities);
         }
-        if ($request->has('roles')) {
-            $newRoles = $request->input('roles'); // Массив строк из запроса
 
-            if ($this->id === auth()->id() && $this->hasRole(EnumUserRoles::ADMIN->value)) {
-                if (! in_array(EnumUserRoles::ADMIN->value, $newRoles)) {
-                    $newRoles[] = EnumUserRoles::ADMIN->value;
-                }
-            }
+        return $this;
+    }
 
-            $this->syncRoles($newRoles);
+    /**
+     * Замінити ролі користувача. Викликати лише з адмінського оновлення (UpdateUserByAdminRequest).
+     * Адмін не може зняти роль admin сам із себе.
+     *
+     * @param  array<int, string>  $roles
+     */
+    public function syncRolesByAdmin(array $roles): self
+    {
+        if ($this->id === auth()->id() && $this->hasRole(EnumUserRoles::ADMIN->value)
+            && ! in_array(EnumUserRoles::ADMIN->value, $roles, true)) {
+            $roles[] = EnumUserRoles::ADMIN->value;
         }
+
+        $this->syncRoles($roles);
 
         return $this;
     }

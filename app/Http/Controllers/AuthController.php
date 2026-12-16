@@ -28,9 +28,6 @@ use function Illuminate\Support\defer;
 
 class AuthController extends Controller
 {
-    // Повідомлення про блокування входу за паролем — не частіше одного на учасника за цей час.
-    private const LOCKOUT_ALERT_COOLDOWN_MINUTES = 60;
-
     public function __construct()
     {
         //        $this->middleware('permission:create post', ['only' => ['create', 'store']]);
@@ -76,10 +73,11 @@ class AuthController extends Controller
         $credentials[$fieldType] = $login;
 
         // Захист від перебору пароля: рахуємо лише невдалі спроби, успішний вхід скидає лічильник.
+        // Ліміти — config('auth.login_password').
         $throttleKey = $request->throttleKey();
 
         try {
-            if (RateLimiter::tooManyAttempts($throttleKey, LoginRequest::MAX_ATTEMPTS)) {
+            if (RateLimiter::tooManyAttempts($throttleKey, (int) config('auth.login_password.max_attempts', 5))) {
                 $seconds = RateLimiter::availableIn($throttleKey);
 
                 throw new ApiException("Забагато невдалих спроб входу. Спробуйте через {$seconds} с.", 0, 429);
@@ -305,11 +303,14 @@ class AuthController extends Controller
 
     /**
      * Рахує невдалу спробу входу за паролем. На останній дозволеній спробі пише в лог і повідомляє
-     * власника логіна в Telegram (лише активного й з прив'язаним Telegram, не частіше LOCKOUT_ALERT_COOLDOWN_MINUTES).
+     * власника логіна в Telegram (лише активного й з прив'язаним Telegram, не частіше alert_cooldown_minutes).
      */
     private function registerFailedLogin(LoginRequest $request, string $fieldType, string $login, string $platform): void
     {
-        if (RateLimiter::hit($request->throttleKey()) !== LoginRequest::MAX_ATTEMPTS) {
+        $maxAttempts = (int) config('auth.login_password.max_attempts', 5);
+        $lockoutMinutes = (int) config('auth.login_password.lockout_minutes', 1);
+
+        if (RateLimiter::hit($request->throttleKey(), $lockoutMinutes * 60) !== $maxAttempts) {
             return;
         }
 
@@ -324,13 +325,13 @@ class AuthController extends Controller
             return;
         }
 
-        if (! Cache::add("login-locked-alert:{$user->id}", true, now()->addMinutes(self::LOCKOUT_ALERT_COOLDOWN_MINUTES))) {
+        if (! Cache::add("login-locked-alert:{$user->id}", true, now()->addMinutes((int) config('auth.login_password.alert_cooldown_minutes', 60)))) {
             return;
         }
 
         $this->notifyAfterResponse(
             $user,
-            new LoginLockedNotification(LoginRequest::MAX_ATTEMPTS, $platform, $request->ip(), now()),
+            new LoginLockedNotification($maxAttempts, $lockoutMinutes, $platform, $request->ip(), now()),
         );
     }
 

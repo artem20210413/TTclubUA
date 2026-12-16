@@ -7,9 +7,6 @@ use Illuminate\Support\Str;
 
 class LoginRequest extends FormRequest
 {
-    /** Скільки невдалих спроб входу за паролем дозволено на пару «логін + IP» за хвилину. */
-    public const MAX_ATTEMPTS = 5;
-
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -32,7 +29,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Ключ ліміту невдалих спроб: логін + IP, як у Fortify для веб-входу.
+     * Ключ ліміту невдалих спроб (config('auth.login_password')): логін + IP, як у Fortify для веб-входу.
      */
     public function throttleKey(): string
     {

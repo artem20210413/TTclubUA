@@ -17,6 +17,7 @@ class LoginLockedNotification extends Notification
 {
     public function __construct(
         private readonly int $attempts,
+        private readonly int $lockoutMinutes,
         private readonly string $platform,
         private readonly ?string $ip,
         private readonly CarbonInterface $time,
@@ -32,6 +33,7 @@ class LoginLockedNotification extends Notification
         return new TelegramMessagePayload(
             text: TelegramBotHelpers::renderTemplate('auth_password_locked', [
                 '{attempts}' => $this->attempts,
+                '{minutes}' => $this->lockoutMinutes,
                 // Платформа й IP приходять із запиту: екрануємо для HTML, платформу ще й обрізаємо.
                 '{platform}' => $this->escape(Str::limit($this->platform, LoginSuccessNotification::PLATFORM_MAX_LENGTH)),
                 '{ip}' => $this->ip !== null ? $this->escape($this->ip) : __('telegram.auth_ip_unknown'),

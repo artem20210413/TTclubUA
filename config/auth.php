@@ -126,4 +126,24 @@ return [
         'max_attempts' => (int) env('LOGIN_CODE_MAX_ATTEMPTS', 5),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Вхід за паролем (POST /api/login)
+    |--------------------------------------------------------------------------
+    |
+    | max_attempts — скільки невдалих спроб дозволено на пару «логін + IP».
+    | Наступна спроба отримує 429, навіть з правильним паролем.
+    | lockout_minutes — вікно, в якому рахуються спроби; відлічується від першої
+    | невдалої спроби, після нього лічильник обнуляється.
+    | alert_cooldown_minutes — повідомлення в Telegram про блокування надходить
+    | учаснику не частіше, ніж раз за цей час.
+    |
+    */
+
+    'login_password' => [
+        'max_attempts' => (int) env('LOGIN_PASSWORD_MAX_ATTEMPTS', 5),
+        'lockout_minutes' => (int) env('LOGIN_PASSWORD_LOCKOUT_MINUTES', 1),
+        'alert_cooldown_minutes' => (int) env('LOGIN_PASSWORD_ALERT_COOLDOWN_MINUTES', 60),
+    ],
+
 ];

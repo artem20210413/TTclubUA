@@ -9,7 +9,7 @@ and a link to the spec.
 | ID | Idea | Status | Added | Spec |
 |---|---|---|---|---|
 | [IDEA-001](#idea-001--extended-statistics-for-admins) | Extended statistics for admins | 💡 new | 2026-11-22 | — |
-| [IDEA-002](#idea-002--telegram-alert-when-the-autoria-package-runs-out) | Telegram alert when the AUTO.RIA package runs out | 🚧 in progress | 2026-11-22 | `specs/009-autoria-package-alert/` (branch `009-autoria-package-alert`) |
+| [IDEA-002](#idea-002--telegram-alert-when-the-autoria-package-runs-out) | Telegram alert when the AUTO.RIA package runs out | ✅ done | 2026-11-22 | `specs/009-autoria-package-alert/` (branch `009-autoria-package-alert`) |
 | [IDEA-003](#idea-003--session-security-follow-ups) | Session security follow-ups | 💡 new | 2026-11-22 | — |
 | [IDEA-004](#idea-004--mcp-server-for-ai-assistants) | MCP server for AI assistants | 💡 new | 2026-12-07 | — |
 
@@ -70,7 +70,7 @@ the database unless noted otherwise.
 
 ## IDEA-002 — Telegram alert when the AUTO.RIA package runs out
 
-**Status:** 🚧 in progress · **Added:** 2026-11-22 · **Spec:** `specs/009-autoria-package-alert/` (branch `009-autoria-package-alert`)
+**Status:** ✅ done (merged to `main`, commit `b2ad8be`) · **Added:** 2026-11-22 · **Spec:** `specs/009-autoria-package-alert/` (branch `009-autoria-package-alert`)
 
 The Autoria car sync uses the free AUTO.RIA developer package (1 000 requests, 30 per hour). When it
 runs out, the sync silently stops working until someone renews the package by hand. AUTO.RIA has no

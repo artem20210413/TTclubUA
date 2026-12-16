@@ -22,6 +22,8 @@ class NotificationFactory
             'data' => [
                 'mention_id' => $mention->id,
                 'car_id' => $mention->car_id,
+                // Хто привітав: застосунок відкриває його профіль по тапу на пуш.
+                'sender_id' => $mention->owner_id,
             ],
         ];
     }

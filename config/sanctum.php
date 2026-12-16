@@ -50,6 +50,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Inactivity Days (project)
+    |--------------------------------------------------------------------------
+    |
+    | A token stops working when it has not been used for this many days
+    | (last_used_at, or created_at for a token never used). Active members are
+    | not logged out, unlike the absolute "expiration" above, which counts from
+    | creation. Checked in AppServiceProvider (Sanctum::authenticateAccessTokensUsing);
+    | stale tokens are deleted daily by `tokens:prune-inactive`. 0 disables it.
+    |
+    */
+
+    'inactivity_days' => (int) env('SANCTUM_INACTIVITY_DAYS', 90),
+
+    /*
+    |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------
     |

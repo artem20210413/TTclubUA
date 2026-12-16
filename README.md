@@ -13,7 +13,6 @@ Backend for the Ukrainian **Audi TT owners' club**. It serves the club's mobile 
 - **Finance**: membership fees per season, costs, Monobank jar integration (webhook), season statistics.
 - **Club life**: events/calendar, partners and promotions, goods with purchase requests, prize draws, suggestions.
 - **Home screen banners**: `GET /api/home-banners` returns the status (`active`, `inactive`, `hidden`) of each of the six banners on the app's home screen (`merch`, `partners`, `costs`, `world_map`, `draws`, `bazaar`); the app hides or dims a banner accordingly. Statuses live in the `home_banners` table (`active`, `inactive`, `hidden`, `admin_only`) and are changed directly in the database. `hidden` hides a banner from everyone. Admins and copywriters get `inactive` and `admin_only` banners as `active`, so they can open a page before it opens for everyone else; other members get `inactive` and `hidden` respectively. The app never receives `admin_only`.
-- **Password login**: `POST /api/login` allows `LOGIN_PASSWORD_MAX_ATTEMPTS` (default 5) failed attempts per login and IP within `LOGIN_PASSWORD_LOCKOUT_MINUTES` minutes (default 1), counted from the first failure. After that it answers 429 "Забагато невдалих спроб входу. Спробуйте через N с." (even for the right password) until that window is over; a successful login resets the count. When the limit is hit, the member (active, with a linked Telegram) gets a Telegram message with the device, IP and time, at most once per `LOGIN_PASSWORD_ALERT_COOLDOWN_MINUTES` minutes (default 60).
 - **Telegram bot**:
   - login to the app by a one-time code sent in Telegram (not for deactivated members);
   - a login alert after every login (password or code) with the method, device, IP and time and a "🚫 Це не я — завершити всі сесії" button; after a "Так" confirmation it ends all the member's app sessions (Sanctum tokens) and the pending login code. An admin setting a member's password also ends that member's sessions;
@@ -21,6 +20,7 @@ Backend for the Ukrainian **Audi TT owners' club**. It serves the club's mobile 
   - join/leave tracking in the main club chat (activates/deactivates accounts), welcome message;
   - daily AI digest of the main chat (Google Gemini), birthdays, monthly mention stats, pinned messages;
   - system-error alerts to a dedicated chat.
+- **App sessions** (Sanctum tokens): a session expires after `SANCTUM_INACTIVITY_DAYS` days without use (90 by default; active members are not logged out). Deactivating a member (by an admin, by leaving the main club chat, or deleting the account) ends all their sessions, and a deactivated member's token is rejected on every request (401).
 - **Push notifications** via Firebase Cloud Messaging.
 
 ## Tech stack
@@ -72,8 +72,7 @@ Besides the standard Laravel variables (`APP_*`, `DB_*`, `CACHE_STORE`, `QUEUE_C
 | `TELEGRAM_CHAT_SYSTEM_ERRORS` | System error alerts |
 | `TELEGRAM_CHAT_TEST_BOT_2` | Test chat. With `APP_ENV=local` **all** messages go here instead of real chats |
 | `LOGIN_CODE_MAX_ATTEMPTS` | Wrong login-code attempts allowed before the code is revoked (default 5) |
-| `LOGIN_PASSWORD_MAX_ATTEMPTS`, `LOGIN_PASSWORD_LOCKOUT_MINUTES` | Password login limit: failed attempts per login and IP (default 5) within how many minutes (default 1); then 429 until the window is over |
-| `LOGIN_PASSWORD_ALERT_COOLDOWN_MINUTES` | How often at most a member gets the Telegram message that password login was locked (default 60) |
+| `SANCTUM_INACTIVITY_DAYS` | An app session (Sanctum token) stops working after this many days without use (default 90, `0` = never); stale tokens are deleted daily by `tokens:prune-inactive` |
 | `GEMINI_API_KEY` | Daily digest summarization |
 | `FIREBASE_CREDENTIALS` | Path to the Firebase service-account JSON (push notifications) |
 | `MONOBANK_TOKEN`, `MONOBANK_JAR_ID` | Monobank jar for membership fees |

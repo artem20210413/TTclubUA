@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Sanctum\PersonalAccessToken;
 
 // Явно з namespace: глобальну defer() перекриває розширення Swoole (стоїть у контейнері Sail).
@@ -68,19 +69,35 @@ class AuthController extends Controller
         $fieldType = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
         $credentials[$fieldType] = $login;
 
-        if (! Auth::attempt($credentials)) {
-            return error(new ApiException('Invalid login details', 0, 401));
+        // Захист від перебору пароля: рахуємо лише невдалі спроби, успішний вхід скидає лічильник.
+        $throttleKey = $request->throttleKey();
+
+        try {
+            if (RateLimiter::tooManyAttempts($throttleKey, LoginRequest::MAX_ATTEMPTS)) {
+                $seconds = RateLimiter::availableIn($throttleKey);
+
+                throw new ApiException("Забагато невдалих спроб входу. Спробуйте через {$seconds} с.", 0, 429);
+            }
+
+            if (! Auth::attempt($credentials)) {
+                RateLimiter::hit($throttleKey);
+
+                throw new ApiException('Invalid login details', 0, 401);
+            }
+
+            $user = Auth::user();
+            if (! $user->active) {
+                Auth::logout();
+                RateLimiter::hit($throttleKey);
+
+                throw new ApiException('Invalid login details', 0, 401);
+            }
+        } catch (ApiException $e) {
+            return error($e);
         }
 
-        $user = Auth::user();
-        if (! $user->active) {
-            Auth::logout();
+        RateLimiter::clear($throttleKey);
 
-            return error(new ApiException('Invalid login details', 0, 401));
-            //            return error(new ApiException('Your account is deactivated', 0, 403));
-        }
-
-        $user = Auth::user();
         $token = $user->createToken("auth_$env")->plainTextToken;
 
         if ($user->telegram_id) {

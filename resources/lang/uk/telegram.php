@@ -58,18 +58,16 @@ return [
     'member_dossier' => [
         'header' => "🗂 <b>{name}</b> (#{id})\n"
             ."{status} · профіль створено {created_at}\n\n",
-        'user' => "<b>📇 Контакти</b>\n"
-            ."📞 <b>Телефон:</b> <code>{phone}</code>\n"
+        'user' => "📞 <b>Телефон:</b> <code>{phone}</code>\n"
             ."✈️ <b>Telegram:</b> {telegram_nickname}\n"
-            ."📸 <b>Instagram:</b> {instagram_nickname}\n\n"
-            ."<b>📋 Анкета</b>\n"
+            ."📸 <b>Instagram:</b> {instagram_nickname}\n"
             ."🏙 <b>Міста:</b> {cities}\n"
             ."🎂 <b>Дата народження:</b> {birth_date}\n"
-            ."📦 <b>Адреса НП (для подарунків):</b> {mail_address}\n\n"
-            ."<b>💼 Рід діяльності</b>\n"
-            ."<blockquote expandable>{occupation_description}</blockquote>\n\n"
+            ."📦 <b>Адреса НП (для подарунків):</b> {mail_address}\n"
+            ."<b>💼 Рід діяльності:</b> {occupation_description}\n"
             ."<b>❤️ Чому саме Audi TT?</b>\n"
             ."<blockquote expandable>{why_tt}</blockquote>\n",
+        'empty_answer' => 'пусто',
         'status_active' => '🟢 активний',
         'status_inactive' => '🔴 деактивований',
         'car' => "🚘 <b>Audi {model} {gene}</b>{inactive}\n"

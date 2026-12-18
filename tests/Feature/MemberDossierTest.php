@@ -122,7 +122,7 @@ it('sends the current profile and all cars to the requesting admin only', functi
         ->toContain('<b>Дата народження:</b> 17.05.1990')
         ->toContain('<b>Telegram:</b> @ivan_tt')
         ->toContain('<b>Instagram:</b> ivan.insta')
-        ->toContain("<b>💼 Рід діяльності</b>\n<blockquote expandable>Інженер</blockquote>")
+        ->toContain('<b>💼 Рід діяльності:</b> Інженер')
         ->toContain('<b>Адреса НП (для подарунків):</b> Київ, відділення 5')
         ->toContain("<b>❤️ Чому саме Audi TT?</b>\n<blockquote expandable>Бо це ТТ</blockquote>")
         ->toContain('<b>Номер:</b> <code>AA1111AA</code>')
@@ -192,12 +192,15 @@ it('cuts free-text answers to 500 characters', function () {
     requestDossier($admin, $member)->assertOk();
 });
 
-it('shows empty fields as a dash', function () {
+it('shows empty fields as a dash and an empty "why Audi TT" as «пусто»', function () {
     $admin = dossierAdmin();
-    $member = dossierMember(['instagram_nickname' => null, 'mail_address' => '  ']);
+    $member = dossierMember(['instagram_nickname' => null, 'mail_address' => '  ', 'why_tt' => null]);
 
     $api = mockDossierTelegram();
-    expectDossierText($api, fn (string $t) => expect($t)->toContain('<b>Instagram:</b> —')->toContain('<b>Адреса НП (для подарунків):</b> —'));
+    expectDossierText($api, fn (string $t) => expect($t)
+        ->toContain('<b>Instagram:</b> —')
+        ->toContain('<b>Адреса НП (для подарунків):</b> —')
+        ->toContain('<blockquote expandable>пусто</blockquote>'));
 
     requestDossier($admin, $member)->assertOk();
 });

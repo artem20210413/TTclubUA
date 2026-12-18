@@ -61,7 +61,7 @@ class MemberDossierNotification extends Notification
             '{instagram_nickname}' => $this->value($member->instagram_nickname),
             '{occupation_description}' => $this->value($member->occupation_description, self::FREE_TEXT_LIMIT),
             '{mail_address}' => $this->value($member->mail_address, self::FREE_TEXT_LIMIT),
-            '{why_tt}' => $this->value($member->why_tt, self::FREE_TEXT_LIMIT),
+            '{why_tt}' => $this->value($member->why_tt, self::FREE_TEXT_LIMIT, __('telegram.member_dossier.empty_answer')),
         ]);
 
         $cars = $member->cars->isEmpty()
@@ -83,11 +83,11 @@ class MemberDossierNotification extends Notification
         ]);
     }
 
-    /** Порожнє → «—»; інакше обрізане (за потреби) і HTML-екрановане значення. */
-    private function value(?string $raw, ?int $limit = null): string
+    /** Порожнє → $empty («—»); інакше обрізане (за потреби) і HTML-екрановане значення. */
+    private function value(?string $raw, ?int $limit = null, string $empty = '—'): string
     {
         if ($raw === null || trim($raw) === '') {
-            return '—';
+            return $empty;
         }
 
         $value = $limit ? Str::limit($raw, $limit, '…') : $raw;

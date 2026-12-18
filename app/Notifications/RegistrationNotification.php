@@ -9,10 +9,13 @@ use App\Notifications\Support\TelegramMessagePayload;
 use App\Services\Telegram\TelegramBotHelpers;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class RegistrationNotification extends Notification
 {
     private const FREE_TEXT_LIMIT = 50;
+
+    private const MAX_PHOTOS = 10;
 
     public function __construct(private readonly Registration $registration) {}
 
@@ -24,21 +27,32 @@ class RegistrationNotification extends Notification
     public function toTelegram(mixed $notifiable): TelegramMessagePayload
     {
         $text = $this->generationText();
+        $photos = $this->photoPaths();
 
-        $profileImage = $this->registration->getFirstMediaUrl(EnumTypeMedia::PROFILE_PICTURE->value);
-        $imageUrls = $this->registration->getMedia(EnumTypeMedia::PHOTO_COLLECTION->value)
-            ->map(fn ($media) => $media->getUrl())
-            ->toArray();
+        // Альбом Telegram приймає лише з 2–10 фото, тож одне фото йде звичайним sendPhoto.
+        return match (count($photos)) {
+            0 => new TelegramMessagePayload(text: $text),
+            1 => new TelegramMessagePayload(text: $text, photo: $photos[0]),
+            default => new TelegramMessagePayload(text: $text, mediaGroup: $photos),
+        };
+    }
 
-        if ($profileImage) {
-            $imageUrls[] = $profileImage;
-        }
-
-        if (empty($imageUrls)) {
-            return new TelegramMessagePayload(text: $text);
-        }
-
-        return new TelegramMessagePayload(text: $text, mediaGroup: $imageUrls);
+    /**
+     * Аватар першим, потім фото авто; файли з диска, а не URL: за URL Telegram завантажує фото сам
+     * і не може дістатися до локальної адреси (EXTERNAL_URL_INVALID). Відсутні файли пропускаються.
+     *
+     * @return list<string>
+     */
+    private function photoPaths(): array
+    {
+        return collect([$this->registration->getFirstMedia(EnumTypeMedia::PROFILE_PICTURE->value)])
+            ->merge($this->registration->getMedia(EnumTypeMedia::PHOTO_COLLECTION->value))
+            ->filter()
+            ->map(fn (Media $media) => $media->getPath())
+            ->filter(fn (string $path) => is_file($path) && is_readable($path))
+            ->take(self::MAX_PHOTOS)
+            ->values()
+            ->all();
     }
 
     private function generationText(): string

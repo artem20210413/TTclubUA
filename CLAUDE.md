@@ -32,6 +32,7 @@ Testing gotchas:
   `docker compose exec -T -e APP_CONFIG_CACHE=/tmp/nocfg.php -e APP_ROUTES_CACHE=/tmp/noroutes.php laravel.test php vendor/bin/pest`
   A stale route/config cache also means the running app ignores route/config edits until it is cleared.
 - Migrations are MySQL-specific; tests cannot run on SQLite. Tests need the Docker MySQL (`testing` database).
+- `phpunit.xml` sets a fake `TELEGRAM_BOT_TOKEN` and empty `TELEGRAM_CHAT_*` (tests run with `APP_ENV=testing`, which has no local safety net). Tests that send mock `Telegram\Bot\Api` and set chats with `config(['telegram.chats.<key>' => '...'])`.
 - Several Jetstream scaffold tests (teams, API tokens, email verification, etc.) fail on `main` already; compare against `main` before attributing failures to a change.
 
 An older alternative stack lives in `_docker/` (`cd _docker && ./srv up`, `./srv artisan …`; nginx on :8080, MySQL on :9001, PHP in `php-fpm` at `/var/www`).

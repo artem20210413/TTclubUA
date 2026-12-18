@@ -10,6 +10,7 @@ use App\Notifications\Support\TelegramMessagePayload;
 use App\Notifications\Support\TelegramRecipients;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Telegram\Bot\Api;
 use Telegram\Bot\FileUpload\InputFile;
 
@@ -84,7 +85,8 @@ class TelegramChannel
         $message = "⚠️ Помилка відправки Telegram ({$notificationClass}) у чат {$failedChatId}: {$safeMessage}";
 
         try {
-            Notification::send(
+            // The facade, not the Notification base class imported above for the send() signature.
+            NotificationFacade::send(
                 TelegramRecipients::routes(EnumTelegramEvents::SYSTEM_ERRORS->getIds()),
                 new AdHocMessageNotification(new TelegramMessagePayload(text: $message)),
             );

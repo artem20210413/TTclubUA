@@ -19,7 +19,7 @@ Backend for the Ukrainian **Audi TT owners' club**. It serves the club's mobile 
   - linking a Telegram account by sharing your own contact; `/setpassword` and other bot commands;
   - join/leave tracking in the main club chat (activates/deactivates accounts), welcome message;
   - daily AI digest of the main chat (Google Gemini), birthdays, monthly mention stats, pinned messages;
-  - system-error alerts to a dedicated chat.
+  - system-error alerts to a dedicated chat, including every failed Telegram send.
 - **App sessions** (Sanctum tokens): a session expires after `SANCTUM_INACTIVITY_DAYS` days without use (90 by default; active members are not logged out). Deactivating a member (by an admin, by leaving the main club chat, or deleting the account) ends all their sessions, and a deactivated member's token is rejected on every request (401).
 - **Push notifications** via Firebase Cloud Messaging.
 
@@ -100,6 +100,7 @@ vendor/bin/sail pint                                   # code style (Laravel pre
 
 - Tests use the `testing` database (created by the Sail MySQL container); migrations are MySQL-only, SQLite is not supported.
 - **Before running tests make sure there is no config cache** (`bootstrap/cache/config.php`). Otherwise Laravel ignores `phpunit.xml` and `RefreshDatabase` wipes your dev database. Clear it with `vendor/bin/sail artisan optimize:clear`.
+- `phpunit.xml` replaces the bot token and every `TELEGRAM_CHAT_*` with test values, so tests never reach the real bot or club chats even when `.env` holds real ones; tests that send mock `Telegram\Bot\Api` and set the chats they need with `config()`.
 
 ## Project structure (what is not standard Laravel)
 
@@ -109,7 +110,7 @@ vendor/bin/sail pint                                   # code style (Laravel pre
 | `app/Eloquent/*Eloquent.php` | Static query/command helpers per entity (not models) |
 | `app/Helper/ResponseHelpers.php` | `success()` / `error()` — the API response envelope |
 | `app/Services/Telegram` | Bot: webhook DTOs, command handlers, chat-event handler |
-| `app/Notifications/Channels/TelegramChannel.php` | The only way messages are sent to Telegram; chats are chosen via `App\Enum\EnumTelegramEvents` |
+| `app/Notifications/Channels/TelegramChannel.php` | The only way messages are sent to Telegram; chats are chosen via `App\Enum\EnumTelegramEvents`. A failed send is logged and reported to the system-errors chat |
 | `resources/lang/uk/telegram.php` | Telegram message templates |
 | `app/Services/Digest`, `app/Services/Gemini` | Daily AI digest |
 | `routes/console.php` | Scheduled tasks |

@@ -132,14 +132,19 @@ it('flags an inactive product in the notification but still accepts the request'
 
 it('still returns success and logs the failure when telegram delivery fails', function () {
     actingPurchaseUser();
-    config(['telegram.chats.purchase_requests' => 'test-chat']);
+    config(['telegram.chats.purchase_requests' => 'test-chat', 'telegram.chats.system_errors' => 'errors-chat']);
 
     $goods = makeGoods('Фара', 2200, true);
 
     $api = mockTelegramApi();
     $api->shouldReceive('sendMessage')
         ->once()
+        ->withArgs(fn (array $params) => $params['chat_id'] === 'test-chat')
         ->andThrow(new \RuntimeException('Telegram is down'));
+    $api->shouldReceive('sendMessage')
+        ->once()
+        ->withArgs(fn (array $params) => $params['chat_id'] === 'errors-chat' && str_contains($params['text'], 'Telegram is down'))
+        ->andReturn([]);
 
     $response = $this->postJson('/api/goods/purchase-request', ['goods_id' => $goods->id]);
 

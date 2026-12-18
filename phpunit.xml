@@ -28,5 +28,13 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <!-- Tests never talk to the real bot or real chats: APP_ENV=testing has no local safety net. -->
+        <env name="TELEGRAM_BOT_TOKEN" value="test-token" force="true"/>
+        <env name="TELEGRAM_CHAT_WELCOME" value="" force="true"/>
+        <env name="TELEGRAM_CHAT_TEST_BOT_2" value="" force="true"/>
+        <env name="TELEGRAM_CHAT_TT_CLUB" value="" force="true"/>
+        <env name="TELEGRAM_CHAT_SUGGESTIONS" value="" force="true"/>
+        <env name="TELEGRAM_CHAT_PURCHASE_REQUESTS" value="" force="true"/>
+        <env name="TELEGRAM_CHAT_SYSTEM_ERRORS" value="" force="true"/>
     </php>
 </phpunit>

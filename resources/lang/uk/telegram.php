@@ -54,6 +54,29 @@ return [
             ."Індивідуальний номер: {personalized_license_plate}\n\n",
         'without_car' => 'Немає Audi TT.',
     ],
+    // Досьє учасника з актуального профілю — адмін запитує його в особисті (POST /api/user/{user}/resend-dossier)
+    'member_dossier' => [
+        'header' => "🗂 <b>Досьє учасника</b> {name} (#{id})\n\n",
+        'user' => "Телефон: {phone}\n"
+            ."Email: {email}\n"
+            ."Міста: {cities}\n"
+            ."Дата народження: {birth_date}\n"
+            ."ТГ: {telegram_nickname}\n"
+            ."Інста: {instagram_nickname}\n"
+            ."Рід діяльності: {occupation_description}\n"
+            ."Адреса НП (для подарунків): {mail_address}\n"
+            ."Чому саме Audi TT?: {why_tt}\n"
+            ."Профіль створено: {created_at}\n"
+            ."Статус: {status}\n",
+        'status_active' => 'активний',
+        'status_inactive' => 'деактивований',
+        'car' => "🚘 Авто {model} {gene}{inactive}:\n"
+            ."Колір: {color}\n"
+            ."Номер: {license_plate}\n"
+            ."Індивідуальний номер: {personalized_license_plate}\n",
+        'car_inactive' => ' (неактивне)',
+        'without_car' => 'Немає Audi TT.',
+    ],
     'auth_code' => "<b>Ваш код для входу</b>\n"
         ."<code>{code}</code>\n\n"
         .'Код діє {minutes} хвилин.',

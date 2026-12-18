@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\AdHocMessageNotification;
 use App\Notifications\Support\TelegramMessagePayload;
 use App\Notifications\Support\TelegramRecipients;
+use App\Services\Telegram\MemberDossierSender;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Maatwebsite\Excel\Facades\Excel;
@@ -29,6 +30,20 @@ class UserController extends Controller
     public function getUser(User $user, Request $request)
     {
         return success(data: new UserWithCarsResource($user));
+    }
+
+    /**
+     * Надсилає актуальне досьє учасника в особистий Telegram адміна, що робить запит.
+     */
+    public function resendDossier(User $user, Request $request)
+    {
+        try {
+            MemberDossierSender::send($user, $request->user());
+
+            return success(message: 'Досьє надіслано вам у Telegram.');
+        } catch (ApiException $e) {
+            return error($e);
+        }
     }
 
     public function search(Request $request)

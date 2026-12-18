@@ -55,7 +55,7 @@ Route::get('/app-config/{platform}', [AppConfigController::class, 'check'])->mid
 
 Route::get('/homepage-data', [HomePageController::class, 'homepageData'])->middleware(['auth:sanctum']);
 Route::get('/home-banners', [HomeBannerController::class, 'index'])->middleware(['auth:sanctum']);
-Route::get('/system/user-stats', [SystemController::class, 'systemUserStats'])->middleware(['auth:sanctum', 'role:' . \App\Enum\EnumUserRoles::ADMIN->value . '|' . \App\Enum\EnumUserRoles::HEAD_COPYWRITER->value]);
+Route::get('/system/user-stats', [SystemController::class, 'systemUserStats'])->middleware(['auth:sanctum', 'role:'.\App\Enum\EnumUserRoles::ADMIN->value.'|'.\App\Enum\EnumUserRoles::HEAD_COPYWRITER->value]);
 
 Route::get('/user/export', [UserController::class, 'export'])->middleware(['auth:sanctum', 'role:admin']);
 Route::post('/user/profile-picture', [MediaController::class, 'updateProfilePicture'])->middleware('auth:sanctum');
@@ -69,6 +69,7 @@ Route::get('/user', [UserController::class, 'user'])->middleware('auth:sanctum')
 Route::post('/user/{user}/change-active', [UserController::class, 'userChangeActive'])->middleware(['auth:sanctum', 'role:admin']);
 Route::post('/user/{id}/update', [UserController::class, 'updateById'])->middleware(['auth:sanctum', 'role:admin']);
 Route::get('/user/{user}', [UserController::class, 'getUser'])->middleware(['auth:sanctum']);
+Route::post('/user/{user}/resend-dossier', [UserController::class, 'resendDossier'])->middleware(['auth:sanctum', 'role:admin', 'params.throttle:10']);
 Route::post('/user/{id}/change-password', [AuthController::class, 'changePasswordByUser'])->middleware(['auth:sanctum', 'role:admin']);
 
 Route::post('/finance/user/{user}', [\App\Http\Controllers\FinanceController::class, 'set'])->middleware(['auth:sanctum', 'role:admin']);
@@ -114,7 +115,6 @@ Route::group(['prefix' => 'mention', 'middleware' => ['auth:sanctum']], static f
 });
 
 Route::post('suggestions/send', [SuggestionsController::class, 'send'])->middleware(['auth:sanctum']);
-
 
 Route::group(['prefix' => 'partners', 'middleware' => ['auth:sanctum']], function () {
     Route::get('/', [PartnerController::class, 'index']);
@@ -171,7 +171,7 @@ Route::get('/cities', [CityController::class, 'all'])->middleware(['auth:sanctum
 Route::get('/cities/map', [CityController::class, 'mapAggregated'])->middleware(['auth:sanctum']);
 Route::get('/cities/{city}/users', [CityController::class, 'usersByCity'])
     ->middleware(['auth:sanctum'])
-    ->missing(fn() => app(CityController::class)->usersByCityMissing());
+    ->missing(fn () => app(CityController::class)->usersByCityMissing());
 
 Route::post('/import', [ImportController::class, 'importMain'])->middleware(['auth:sanctum', 'role:admin']);
 

@@ -17,6 +17,7 @@ Backend for the Ukrainian **Audi TT owners' club**. It serves the club's mobile 
   - login to the app by a one-time code sent in Telegram (not for deactivated members);
   - a login alert after every login (password or code) with the method, device, IP and time and a "🚫 Це не я — завершити всі сесії" button; after a "Так" confirmation it ends all the member's app sessions (Sanctum tokens) and the pending login code. An admin setting a member's password also ends that member's sessions;
   - linking a Telegram account by sharing your own contact; `/setpassword` and other bot commands;
+  - a member's dossier on demand for admins: `POST /api/user/{user}/resend-dossier` (role `admin`) sends the member's current profile, all cars (inactive ones marked) and then the avatar and active cars' photos to the requesting admin's private chat with the bot, never to a group chat. The request waits for Telegram, so a failure reaches the admin as an error (`error` 1 — no linked Telegram, 2 — the bot cannot write to the admin, 3 — not sent, 4 — text sent but photos not); a repeat for the same member within 10 s gets 429. API contract: `specs/012-resend-dossier-tg/contracts/resend-dossier-api.md`;
   - join/leave tracking in the main club chat (activates/deactivates accounts), welcome message;
   - daily AI digest of the main chat (Google Gemini), birthdays, monthly mention stats, pinned messages;
   - system-error alerts to a dedicated chat, including every failed Telegram send.
@@ -110,7 +111,7 @@ vendor/bin/sail pint                                   # code style (Laravel pre
 | `app/Eloquent/*Eloquent.php` | Static query/command helpers per entity (not models) |
 | `app/Helper/ResponseHelpers.php` | `success()` / `error()` — the API response envelope |
 | `app/Services/Telegram` | Bot: webhook DTOs, command handlers, chat-event handler |
-| `app/Notifications/Channels/TelegramChannel.php` | The only way messages are sent to Telegram; chats are chosen via `App\Enum\EnumTelegramEvents`. A failed send is logged and reported to the system-errors chat |
+| `app/Notifications/Channels/TelegramChannel.php` | The only way messages are sent to Telegram; chats are chosen via `App\Enum\EnumTelegramEvents`. A failed send is logged and reported to the system-errors chat; the caller only gets the exception when the payload sets `throwOnFailure` |
 | `resources/lang/uk/telegram.php` | Telegram message templates |
 | `app/Services/Digest`, `app/Services/Gemini` | Daily AI digest |
 | `routes/console.php` | Scheduled tasks |

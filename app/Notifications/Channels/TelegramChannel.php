@@ -64,6 +64,12 @@ class TelegramChannel
             TelegramLoggerEloquent::createOut($params);
 
             $this->alertSystemErrors($chatId, $notification::class, $e);
+
+            // Callers that must report the failure themselves (e.g. an admin waiting for the
+            // result) opt in; every other caller keeps going as if the send had succeeded.
+            if ($payload->throwOnFailure) {
+                throw $e;
+            }
         }
     }
 
@@ -128,7 +134,9 @@ class TelegramChannel
         if ($payload->photo) {
             return [
                 'chat_id' => $chatId,
-                'photo' => fopen($payload->photo, 'r'),
+                'photo' => filter_var($payload->photo, FILTER_VALIDATE_URL)
+                    ? $payload->photo
+                    : InputFile::create($payload->photo),
                 'caption' => $payload->text ?? '',
                 'parse_mode' => $payload->parseMode,
             ];

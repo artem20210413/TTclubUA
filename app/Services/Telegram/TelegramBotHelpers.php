@@ -16,7 +16,8 @@ class TelegramBotHelpers
     {
         $template = Lang::has('telegram.'.$key) ? __('telegram.'.$key) : $default;
 
-        return str_replace(array_keys($replacements), array_values($replacements), $template);
+        // strtr: одна підстановка; значення, що містить «{плейсхолдер}», не підставляється вдруге.
+        return strtr($template, $replacements);
     }
 
     public static function MentionPerson(?User $user): string

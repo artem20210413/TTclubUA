@@ -10,6 +10,11 @@ class TelegramMessagePayload
      * @param  bool  $pin  When true, TelegramChannel dispatches PinTelegramMessageJob for the
      *                     sent message (opt-in per notification; most callers leave this false).
      * @param  ?\Illuminate\Support\Carbon  $pinUntil  When to unpin (null = pin indefinitely).
+     * @param  bool  $throwOnFailure  When true, TelegramChannel rethrows a send error after logging it
+     *                                and alerting the system-errors chat (opt-in; the default keeps the
+     *                                caller's happy path, which is what most notifications want).
+     *                                The first failed chat stops the send, so later recipients of the
+     *                                same Notification::send() get nothing: use it with one recipient.
      */
     public function __construct(
         public readonly ?string $text = null,
@@ -22,5 +27,6 @@ class TelegramMessagePayload
         public readonly ?array $replyMarkup = null,
         public readonly bool $pin = false,
         public readonly ?\Illuminate\Support\Carbon $pinUntil = null,
+        public readonly bool $throwOnFailure = false,
     ) {}
 }

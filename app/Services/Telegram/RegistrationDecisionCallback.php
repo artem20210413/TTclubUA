@@ -9,6 +9,7 @@ use App\Models\Registration;
 use App\Models\User;
 use App\Notifications\RegistrationDecisionNotification as Decision;
 use App\Services\Telegram\Dto\TelegramCallbackQueryDto;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Telegram\Bot\Api;
 
@@ -47,6 +48,11 @@ class RegistrationDecisionCallback
         if (! $admin) {
             return __('telegram.registration_decision.not_admin');
         }
+
+        // The webhook carries no login. Act as the admin who pressed, so the audit log (its author
+        // comes from Auth::user()) signs the member and car created on approval with their name,
+        // as it does for an approval in the app. Only for this request: nothing goes to a session.
+        Auth::setUser($admin);
 
         $registration = Registration::query()->find((int) $registrationId);
 

@@ -26,6 +26,9 @@ const DECISION_MESSAGE_ID = 77;
 beforeEach(function () {
     Storage::fake('public');
     config([
+        // Auditing is off in the console by default (tests run there). A model registers its audit
+        // observer when it first boots, so this must be set before any User or Car is created.
+        'audit.console' => true,
         'services.telegram.webhook_secret' => null,
         'telegram.chats.welcome' => (string) DECISION_CHAT_ID,
     ]);
@@ -242,6 +245,20 @@ test('"Так" approves the application like the app does and records it in the 
         )
         ->and($edits[0])->not->toHaveKey('reply_markup')
         ->and(decisionToast($this))->toBe('Заявку прийнято.');
+});
+
+test('the audit of the new member and car is signed by the admin who pressed "Так"', function () {
+    $registration = decisionApplication();
+
+    pressDecision($this, "reg:approve-yes:{$registration->id}")->assertOk();
+
+    $member = User::query()->where('phone', '380501112233')->firstOrFail();
+    $audits = $member->audits()->where('event', 'created')->get()
+        ->merge($member->cars()->firstOrFail()->audits()->where('event', 'created')->get());
+
+    expect($audits)->toHaveCount(2)
+        ->and($audits->pluck('user_id')->unique()->all())->toBe([$this->admin->id])
+        ->and($audits->pluck('user_type')->unique()->all())->toBe([User::class]);
 });
 
 test('an application that fails the checks is not approved and keeps its buttons', function () {

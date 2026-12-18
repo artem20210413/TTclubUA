@@ -9,7 +9,6 @@ use App\Notifications\Support\TelegramMessagePayload;
 use App\Services\Telegram\TelegramBotHelpers;
 use Carbon\Carbon;
 use Illuminate\Notifications\Notification;
-use Illuminate\Support\Str;
 
 /**
  * Текст досьє учасника з його поточного профілю — для адміна, який запросив досьє
@@ -41,7 +40,7 @@ class MemberDossierNotification extends Notification
         $member = $this->member;
 
         $header = TelegramBotHelpers::renderTemplate('member_dossier.header', [
-            '{name}' => $this->value($member->name),
+            '{name}' => TelegramBotHelpers::fieldValue($member->name),
             '{id}' => (string) $member->id,
             '{status}' => __($member->active ? 'telegram.member_dossier.status_active' : 'telegram.member_dossier.status_inactive'),
             '{created_at}' => $this->date($member->created_at),
@@ -54,14 +53,14 @@ class MemberDossierNotification extends Notification
         $nickname = ltrim((string) $member->telegram_nickname, '@');
 
         $profile = TelegramBotHelpers::renderTemplate('member_dossier.user', [
-            '{phone}' => $this->value($member->phone),
-            '{cities}' => $this->value($cities),
+            '{phone}' => TelegramBotHelpers::fieldValue($member->phone),
+            '{cities}' => TelegramBotHelpers::fieldValue($cities),
             '{birth_date}' => $this->date($member->birth_date),
-            '{telegram_nickname}' => $nickname === '' ? '—' : '@'.$this->value($nickname),
-            '{instagram_nickname}' => $this->value($member->instagram_nickname),
-            '{occupation_description}' => $this->value($member->occupation_description, self::FREE_TEXT_LIMIT),
-            '{mail_address}' => $this->value($member->mail_address, self::FREE_TEXT_LIMIT),
-            '{why_tt}' => $this->value($member->why_tt, self::FREE_TEXT_LIMIT, __('telegram.member_dossier.empty_answer')),
+            '{telegram_nickname}' => $nickname === '' ? '—' : '@'.TelegramBotHelpers::fieldValue($nickname),
+            '{instagram_nickname}' => TelegramBotHelpers::fieldValue($member->instagram_nickname),
+            '{occupation_description}' => TelegramBotHelpers::fieldValue($member->occupation_description, self::FREE_TEXT_LIMIT),
+            '{mail_address}' => TelegramBotHelpers::fieldValue($member->mail_address, self::FREE_TEXT_LIMIT),
+            '{why_tt}' => TelegramBotHelpers::fieldValue($member->why_tt, self::FREE_TEXT_LIMIT, __('telegram.member_dossier.empty_answer')),
         ]);
 
         $cars = $member->cars->isEmpty()
@@ -74,25 +73,13 @@ class MemberDossierNotification extends Notification
     private function car(Car $car): string
     {
         return TelegramBotHelpers::renderTemplate('member_dossier.car', [
-            '{model}' => $this->value($car->model?->name),
-            '{gene}' => $this->value($car->gene?->name),
+            '{model}' => TelegramBotHelpers::fieldValue($car->model?->name),
+            '{gene}' => TelegramBotHelpers::fieldValue($car->gene?->name),
             '{inactive}' => $car->active ? '' : __('telegram.member_dossier.car_inactive'),
-            '{color}' => $this->value($car->color?->name),
-            '{license_plate}' => $this->value($car->license_plate),
-            '{personalized_license_plate}' => $this->value($car->personalized_license_plate),
+            '{color}' => TelegramBotHelpers::fieldValue($car->color?->name),
+            '{license_plate}' => TelegramBotHelpers::fieldValue($car->license_plate),
+            '{personalized_license_plate}' => TelegramBotHelpers::fieldValue($car->personalized_license_plate),
         ]);
-    }
-
-    /** Порожнє → $empty («—»); інакше обрізане (за потреби) і HTML-екрановане значення. */
-    private function value(?string $raw, ?int $limit = null, string $empty = '—'): string
-    {
-        if ($raw === null || trim($raw) === '') {
-            return $empty;
-        }
-
-        $value = $limit ? Str::limit($raw, $limit, '…') : $raw;
-
-        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     private function date(mixed $date): string

@@ -8,10 +8,12 @@ use App\Notifications\Channels\TelegramChannel;
 use App\Notifications\Support\TelegramMessagePayload;
 use App\Services\Telegram\TelegramBotHelpers;
 use Illuminate\Notifications\Notification;
-use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
 
 class RegistrationNotification extends Notification
 {
+    private const FREE_TEXT_LIMIT = 50;
+
     public function __construct(private readonly Registration $registration) {}
 
     public function via(mixed $notifiable): array
@@ -42,42 +44,54 @@ class RegistrationNotification extends Notification
     private function generationText(): string
     {
         $data = $this->registration->getJson();
-        $cities = collect($data->cities_model)
+
+        $cities = collect($data->cities_model ?? [])
             ->map(fn ($city) => "{$city->name} ({$city->country})")
             ->implode(', ');
 
-        $whyTtShort = Str::limit($data->why_tt, 50, '...');
-        $occupationShort = Str::limit($data->occupation_description, 50, '...');
+        $nickname = ltrim((string) ($data->telegram_nickname ?? ''), '@');
 
-        $user = TelegramBotHelpers::renderTemplate('registration.user', [
-            '{name}' => $data->name,
-            '{phone}' => $data->phone,
-            '{cities}' => $cities,
-            '{birth_date}' => $data->birth_date,
-            '{telegram_nickname}' => $data->telegram_nickname,
-            '{instagram_nickname}' => $data->instagram_nickname,
-            '{occupation_description}' => $occupationShort,
-            '{mail_address}' => $data->mail_address,
-            '{why_tt}' => $whyTtShort,
+        $header = TelegramBotHelpers::renderTemplate('registration.header', [
+            '{name}' => TelegramBotHelpers::fieldValue($data->name ?? null),
             '{created_at}' => $this->registration->created_at->format('d.m.Y H:i'),
         ]);
 
-        $cars = '';
+        // Вільний текст обрізаний: з фото текст іде підписом до альбому, а підпис — до 1024 символів.
+        $user = TelegramBotHelpers::renderTemplate('registration.user', [
+            '{phone}' => TelegramBotHelpers::fieldValue($data->phone ?? null),
+            '{telegram_nickname}' => $nickname === '' ? '—' : '@'.TelegramBotHelpers::fieldValue($nickname),
+            '{instagram_nickname}' => TelegramBotHelpers::fieldValue($data->instagram_nickname ?? null),
+            '{cities}' => TelegramBotHelpers::fieldValue($cities),
+            '{birth_date}' => $this->date($data->birth_date ?? null),
+            '{mail_address}' => TelegramBotHelpers::fieldValue($data->mail_address ?? null),
+            '{occupation_description}' => TelegramBotHelpers::fieldValue($data->occupation_description ?? null, self::FREE_TEXT_LIMIT),
+            '{why_tt}' => TelegramBotHelpers::fieldValue($data->why_tt ?? null, self::FREE_TEXT_LIMIT, __('telegram.registration.empty_answer')),
+        ]);
 
-        if (isset($data->car)) {
-            $car = $data->car;
-            $cars .= TelegramBotHelpers::renderTemplate('registration.car', [
-                '{model}' => $car->model->name,
-                '{gene}' => $car->gene->name,
-                '{color}' => $car->color->name,
-                '{license_plate}' => $car->license_plate,
-                '{personalized_license_plate}' => $car->personalized_license_plate ?? '—',
-            ]);
+        $car = $data->car ?? null;
+        $cars = $car
+            ? TelegramBotHelpers::renderTemplate('registration.car', [
+                '{model}' => TelegramBotHelpers::fieldValue(data_get($car, 'model.name')),
+                '{gene}' => TelegramBotHelpers::fieldValue(data_get($car, 'gene.name')),
+                '{color}' => TelegramBotHelpers::fieldValue(data_get($car, 'color.name')),
+                '{license_plate}' => TelegramBotHelpers::fieldValue(data_get($car, 'license_plate')),
+                '{personalized_license_plate}' => TelegramBotHelpers::fieldValue(data_get($car, 'personalized_license_plate')),
+            ])
+            : TelegramBotHelpers::renderTemplate('registration.without_car', [], 'Немає Audi TT.');
+
+        return $header.$user."\n".rtrim($cars)."\n\n".__('telegram.registration.password_hint');
+    }
+
+    private function date(?string $raw): string
+    {
+        if ($raw === null || trim($raw) === '') {
+            return '—';
         }
 
-        $noCarText = TelegramBotHelpers::renderTemplate('registration.without_car', [], 'Немає Audi TT.');
-        $cars = $cars === '' ? $noCarText : $cars;
-
-        return $user."\n\n".$cars;
+        try {
+            return Carbon::parse($raw)->format('d.m.Y');
+        } catch (\Throwable) {
+            return TelegramBotHelpers::fieldValue($raw);
+        }
     }
 }

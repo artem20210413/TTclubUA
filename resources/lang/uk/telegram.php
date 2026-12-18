@@ -36,23 +36,26 @@ return [
             .'Наступне таке сповіщення — не раніше завтра.',
         'button' => '🔄 Продовжити пакет',
     ],
+    // Заявка на вступ — у чат welcome (RegistrationNotification); вигляд як у member_dossier
     'registration' => [
-        'user' => "ім'я: {name}\n"
-            ."Телефон: {phone}\n"
-            ."Міста: {cities}\n"
-            ."Дата народження: {birth_date}\n"
-            ."ТГ: {telegram_nickname} \n"
-            ."Інста: {instagram_nickname}\n"
-            ."Рід діяльності: {occupation_description}\n"
-            ."Адреса НП (для подарунків): {mail_address}\n"
-            ."Чому саме ауді ТТ?: {why_tt}\n"
-            ."Дата створення: {created_at}\n"
-            ."Пароль за необхідністю відновлюється через бота.\n",
-        'car' => "🚘 Авто {model} {gene}:\n"
-            ."Колір: {color}\n"
-            ."Номер: {license_plate}\n"
-            ."Індивідуальний номер: {personalized_license_plate}\n\n",
-        'without_car' => 'Немає Audi TT.',
+        'header' => "🗂 <b>{name}</b>\n"
+            ."🆕 нова заявка · {created_at}\n\n",
+        'user' => "📞 <b>Телефон:</b> <code>{phone}</code>\n"
+            ."✈️ <b>Telegram:</b> {telegram_nickname}\n"
+            ."📸 <b>Instagram:</b> {instagram_nickname}\n"
+            ."🏙 <b>Міста:</b> {cities}\n"
+            ."🎂 <b>Дата народження:</b> {birth_date}\n"
+            ."📦 <b>Адреса НП (для подарунків):</b> {mail_address}\n"
+            ."<b>💼 Рід діяльності:</b> {occupation_description}\n"
+            ."<b>❤️ Чому саме Audi TT?</b>\n"
+            ."<blockquote expandable>{why_tt}</blockquote>\n",
+        'empty_answer' => 'пусто',
+        'car' => "🚘 <b>Audi {model} {gene}</b>\n"
+            ."🎨 <b>Колір:</b> {color}\n"
+            ."🔢 <b>Номер:</b> <code>{license_plate}</code>\n"
+            ."✨ <b>Індивідуальний номер:</b> {personalized_license_plate}\n",
+        'without_car' => '🚘 Немає Audi TT.',
+        'password_hint' => '<i>Пароль за необхідністю відновлюється через бота.</i>',
     ],
     // Досьє учасника з актуального профілю — адмін запитує його в особисті (POST /api/user/{user}/resend-dossier)
     'member_dossier' => [

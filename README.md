@@ -8,7 +8,7 @@ Backend for the Ukrainian **Audi TT owners' club**. It serves the club's mobile 
 
 - **Members & cars**: profiles, roles, cities, members' cars, Excel import and export of members.
 - **TT market**: Audi TT listings synced from Autoria twice a day (`external-cars` API). When AUTO.RIA answers 403 (the developer package is exhausted or the API key is rejected), the sync stops without retries and the system-errors chat gets one alert a day with a "Renew package" button.
-- **Registration**: public form on the website → admin review → approval into a member account. Admins decide in the app (`POST /api/registration/{id}/approve`, `/change-active`) or right in the welcome chat (see the Telegram bot below).
+- **Registration**: public form on the website → admin review → approval into a member account. Admins decide in the app (`POST /api/registration/{id}/approve`, `/change-active`) or right in the welcome chat (see the Telegram bot below). The application reaches the chat through the queue (`SandRegistrationToTg`), so the form answers at once; it needs a running queue worker.
 - **"Fa-fa" mentions**: members photograph club cars on the road; the owner gets a push and a post in the club chat.
 - **Finance**: membership fees per season, costs, Monobank jar integration (webhook), season statistics.
 - **Club life**: events/calendar, partners and promotions, goods with purchase requests, prize draws, suggestions.

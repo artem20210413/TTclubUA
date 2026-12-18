@@ -7,6 +7,7 @@ use App\Enum\EnumTypeMedia;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RegiserFormRequestOLD;
 use App\Http\Requests\RegisterFormRequest;
+use App\Jobs\SandRegistrationToTg;
 use App\Models\Registration;
 use App\Services\Image\ImageWebpService;
 use App\Services\Telegram\Sand\RegistrationSandToTo;
@@ -59,7 +60,8 @@ class RegistrationsController extends Controller
 
         }
 
-        RegistrationSandToTo::send($r);
+        // Telegram (dossier with photos) is slow, so the visitor does not wait for it.
+        SandRegistrationToTg::dispatch($r);
 
         return Redirect::route('web.thank-you');
     }

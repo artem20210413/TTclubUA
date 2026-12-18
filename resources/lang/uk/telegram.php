@@ -36,11 +36,12 @@ return [
             .'Наступне таке сповіщення — не раніше завтра.',
         'button' => '🔄 Продовжити пакет',
     ],
-    // Заявка на вступ — у чат welcome (RegistrationNotification); вигляд як у member_dossier
+    // Заявка на вступ — у чат welcome (RegistrationNotification); вигляд як у member_dossier.
+    // Плейсхолдери — ті, що передає RegistrationNotification; значення вставляються як є.
     'registration' => [
-        'header' => "🗂 <b>{name}</b>\n"
-            ."🆕 нова заявка · {created_at}\n\n",
-        'user' => "📞 <b>Телефон:</b> <code>{phone}</code>\n"
+        'user' => "🗂 <b>{name}</b>\n"
+            ."🆕 нова заявка · {created_at}\n\n"
+            ."📞 <b>Телефон:</b> <code>{phone}</code>\n"
             ."✈️ <b>Telegram:</b> {telegram_nickname}\n"
             ."📸 <b>Instagram:</b> {instagram_nickname}\n"
             ."🏙 <b>Міста:</b> {cities}\n"
@@ -48,14 +49,13 @@ return [
             ."📦 <b>Адреса НП (для подарунків):</b> {mail_address}\n"
             ."<b>💼 Рід діяльності:</b> {occupation_description}\n"
             ."<b>❤️ Чому саме Audi TT?</b>\n"
-            ."<blockquote expandable>{why_tt}</blockquote>\n",
-        'empty_answer' => 'пусто',
+            ."<blockquote expandable>{why_tt}</blockquote>\n"
+            .'<i>Пароль за необхідністю відновлюється через бота.</i>',
         'car' => "🚘 <b>Audi {model} {gene}</b>\n"
             ."🎨 <b>Колір:</b> {color}\n"
             ."🔢 <b>Номер:</b> <code>{license_plate}</code>\n"
-            ."✨ <b>Індивідуальний номер:</b> {personalized_license_plate}\n",
+            ."✨ <b>Індивідуальний номер:</b> {personalized_license_plate}\n\n",
         'without_car' => '🚘 Немає Audi TT.',
-        'password_hint' => '<i>Пароль за необхідністю відновлюється через бота.</i>',
     ],
     // Досьє учасника з актуального профілю — адмін запитує його в особисті (POST /api/user/{user}/resend-dossier)
     'member_dossier' => [

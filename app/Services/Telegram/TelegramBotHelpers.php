@@ -4,7 +4,6 @@ namespace App\Services\Telegram;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Lang;
-use Illuminate\Support\Str;
 
 class TelegramBotHelpers
 {
@@ -19,21 +18,6 @@ class TelegramBotHelpers
 
         // strtr: одна підстановка; значення, що містить «{плейсхолдер}», не підставляється вдруге.
         return strtr($template, $replacements);
-    }
-
-    /**
-     * Значення поля для HTML-повідомлення: порожнє → $empty; інакше обрізане до $limit символів
-     * (якщо задано) і HTML-екрановане, щоб текст учасника не ламав розмітку.
-     */
-    public static function fieldValue(mixed $raw, ?int $limit = null, string $empty = '—'): string
-    {
-        if ($raw === null || trim((string) $raw) === '') {
-            return $empty;
-        }
-
-        $value = $limit ? Str::limit((string) $raw, $limit, '…') : (string) $raw;
-
-        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     public static function MentionPerson(?User $user): string

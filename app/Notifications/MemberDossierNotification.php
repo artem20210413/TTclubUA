@@ -43,6 +43,8 @@ class MemberDossierNotification extends Notification
         $header = TelegramBotHelpers::renderTemplate('member_dossier.header', [
             '{name}' => $this->value($member->name),
             '{id}' => (string) $member->id,
+            '{status}' => __($member->active ? 'telegram.member_dossier.status_active' : 'telegram.member_dossier.status_inactive'),
+            '{created_at}' => $this->date($member->created_at),
         ]);
 
         $cities = $member->cities
@@ -53,7 +55,6 @@ class MemberDossierNotification extends Notification
 
         $profile = TelegramBotHelpers::renderTemplate('member_dossier.user', [
             '{phone}' => $this->value($member->phone),
-            '{email}' => $this->value($member->email),
             '{cities}' => $this->value($cities),
             '{birth_date}' => $this->date($member->birth_date),
             '{telegram_nickname}' => $nickname === '' ? '—' : '@'.$this->value($nickname),
@@ -61,8 +62,6 @@ class MemberDossierNotification extends Notification
             '{occupation_description}' => $this->value($member->occupation_description, self::FREE_TEXT_LIMIT),
             '{mail_address}' => $this->value($member->mail_address, self::FREE_TEXT_LIMIT),
             '{why_tt}' => $this->value($member->why_tt, self::FREE_TEXT_LIMIT),
-            '{created_at}' => $this->date($member->created_at),
-            '{status}' => __($member->active ? 'telegram.member_dossier.status_active' : 'telegram.member_dossier.status_inactive'),
         ]);
 
         $cars = $member->cars->isEmpty()

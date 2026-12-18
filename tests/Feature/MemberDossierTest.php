@@ -115,21 +115,18 @@ it('sends the current profile and all cars to the requesting admin only', functi
         ->assertJsonPath('message', 'Досьє надіслано вам у Telegram.');
 
     expect($text)
-        ->toContain('Іван Петренко')
-        ->toContain("#{$member->id}")
-        ->toContain('<b>Телефон:</b> +380501112233')
-        ->toContain('<b>Email:</b> ivan@example.com')
+        ->toStartWith("🗂 <b>Іван Петренко</b> (#{$member->id})\n🟢 активний · профіль створено ".$member->created_at->format('d.m.Y'))
+        ->toContain('<b>Телефон:</b> <code>+380501112233</code>')
+        ->not->toContain('ivan@example.com')
         ->toContain('<b>Міста:</b> Львів (Україна)')
         ->toContain('<b>Дата народження:</b> 17.05.1990')
-        ->toContain('<b>ТГ:</b> @ivan_tt')
-        ->toContain('<b>Інста:</b> ivan.insta')
-        ->toContain('<b>Рід діяльності:</b> Інженер')
+        ->toContain('<b>Telegram:</b> @ivan_tt')
+        ->toContain('<b>Instagram:</b> ivan.insta')
+        ->toContain("<b>💼 Рід діяльності</b>\n<blockquote expandable>Інженер</blockquote>")
         ->toContain('<b>Адреса НП (для подарунків):</b> Київ, відділення 5')
-        ->toContain('<b>Чому саме Audi TT?:</b> Бо це ТТ')
-        ->toContain('<b>Профіль створено:</b> '.$member->created_at->format('d.m.Y'))
-        ->toContain('<b>Статус:</b> активний')
-        ->toContain('AA1111AA')
-        ->toContain('BB2222BB')
+        ->toContain("<b>❤️ Чому саме Audi TT?</b>\n<blockquote expandable>Бо це ТТ</blockquote>")
+        ->toContain('<b>Номер:</b> <code>AA1111AA</code>')
+        ->toContain('<b>Номер:</b> <code>BB2222BB</code>')
         ->and(substr_count($text, '(неактивне)'))->toBe(1);
 });
 
@@ -160,7 +157,7 @@ it('sends the dossier of a deactivated member with that status', function () {
     $member = dossierMember(['active' => 0]);
 
     $api = mockDossierTelegram();
-    expectDossierText($api, fn (string $t) => expect($t)->toContain('<b>Статус:</b> деактивований'));
+    expectDossierText($api, fn (string $t) => expect($t)->toContain('🔴 деактивований'));
 
     requestDossier($admin, $member)->assertOk();
 });
@@ -170,7 +167,7 @@ it('says the member has no Audi TT when there are no cars', function () {
     $member = dossierMember();
 
     $api = mockDossierTelegram();
-    expectDossierText($api, fn (string $t) => expect($t)->toContain('Немає Audi TT.'));
+    expectDossierText($api, fn (string $t) => expect($t)->toContain('🚘 Немає Audi TT.'));
 
     requestDossier($admin, $member)->assertOk();
 });
@@ -200,7 +197,7 @@ it('shows empty fields as a dash', function () {
     $member = dossierMember(['instagram_nickname' => null, 'mail_address' => '  ']);
 
     $api = mockDossierTelegram();
-    expectDossierText($api, fn (string $t) => expect($t)->toContain('<b>Інста:</b> —')->toContain('<b>Адреса НП (для подарунків):</b> —'));
+    expectDossierText($api, fn (string $t) => expect($t)->toContain('<b>Instagram:</b> —')->toContain('<b>Адреса НП (для подарунків):</b> —'));
 
     requestDossier($admin, $member)->assertOk();
 });

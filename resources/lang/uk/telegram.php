@@ -56,26 +56,28 @@ return [
     ],
     // Досьє учасника з актуального профілю — адмін запитує його в особисті (POST /api/user/{user}/resend-dossier)
     'member_dossier' => [
-        'header' => "🗂 <b>Досьє учасника</b> {name} (#{id})\n\n",
-        'user' => "<b>Телефон:</b> {phone}\n"
-            ."<b>Email:</b> {email}\n"
-            ."<b>Міста:</b> {cities}\n"
-            ."<b>Дата народження:</b> {birth_date}\n"
-            ."<b>ТГ:</b> {telegram_nickname}\n"
-            ."<b>Інста:</b> {instagram_nickname}\n"
-            ."<b>Рід діяльності:</b> {occupation_description}\n"
-            ."<b>Адреса НП (для подарунків):</b> {mail_address}\n"
-            ."<b>Чому саме Audi TT?:</b> {why_tt}\n"
-            ."<b>Профіль створено:</b> {created_at}\n"
-            ."<b>Статус:</b> {status}\n",
-        'status_active' => 'активний',
-        'status_inactive' => 'деактивований',
-        'car' => "🚘 <b>Авто {model} {gene}</b>{inactive}\n"
-            ."<b>Колір:</b> {color}\n"
-            ."<b>Номер:</b> {license_plate}\n"
-            ."<b>Індивідуальний номер:</b> {personalized_license_plate}\n",
-        'car_inactive' => ' (неактивне)',
-        'without_car' => 'Немає Audi TT.',
+        'header' => "🗂 <b>{name}</b> (#{id})\n"
+            ."{status} · профіль створено {created_at}\n\n",
+        'user' => "<b>📇 Контакти</b>\n"
+            ."📞 <b>Телефон:</b> <code>{phone}</code>\n"
+            ."✈️ <b>Telegram:</b> {telegram_nickname}\n"
+            ."📸 <b>Instagram:</b> {instagram_nickname}\n\n"
+            ."<b>📋 Анкета</b>\n"
+            ."🏙 <b>Міста:</b> {cities}\n"
+            ."🎂 <b>Дата народження:</b> {birth_date}\n"
+            ."📦 <b>Адреса НП (для подарунків):</b> {mail_address}\n\n"
+            ."<b>💼 Рід діяльності</b>\n"
+            ."<blockquote expandable>{occupation_description}</blockquote>\n\n"
+            ."<b>❤️ Чому саме Audi TT?</b>\n"
+            ."<blockquote expandable>{why_tt}</blockquote>\n",
+        'status_active' => '🟢 активний',
+        'status_inactive' => '🔴 деактивований',
+        'car' => "🚘 <b>Audi {model} {gene}</b>{inactive}\n"
+            ."🎨 <b>Колір:</b> {color}\n"
+            ."🔢 <b>Номер:</b> <code>{license_plate}</code>\n"
+            ."✨ <b>Індивідуальний номер:</b> {personalized_license_plate}\n",
+        'car_inactive' => ' <i>(неактивне)</i>',
+        'without_car' => '🚘 Немає Audi TT.',
     ],
     'auth_code' => "<b>Ваш код для входу</b>\n"
         ."<code>{code}</code>\n\n"

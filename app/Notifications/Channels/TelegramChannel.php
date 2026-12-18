@@ -18,34 +18,40 @@ class TelegramChannel
 {
     public function __construct(private readonly Api $telegram) {}
 
-    public function send(mixed $notifiable, Notification $notification): void
+    /**
+     * @return mixed The Telegram API response (null when nothing was sent or the send failed).
+     *               Laravel hands it to the NotificationSent event, e.g. to remember a message id.
+     */
+    public function send(mixed $notifiable, Notification $notification): mixed
     {
         $chatId = $notifiable->routeNotificationFor('telegram', $notification);
 
         if (empty($chatId)) {
-            return;
+            return null;
         }
 
         if (! method_exists($notification, 'toTelegram')) {
-            return;
+            return null;
         }
 
         /** @var TelegramMessagePayload $payload */
         $payload = $notification->toTelegram($notifiable);
 
         if (! $payload->text && ! $payload->photo && ! $payload->document && empty($payload->mediaGroup)) {
-            return;
+            return null;
         }
 
         $params = $this->buildParams($chatId, $payload);
 
         try {
-            if (! empty($payload->mediaGroup)) {
-                $this->telegram->sendMediaGroup($params);
+            if ($payload->editMessageId !== null) {
+                $response = $this->telegram->editMessageText($params);
+            } elseif (! empty($payload->mediaGroup)) {
+                $response = $this->telegram->sendMediaGroup($params);
             } elseif ($payload->photo) {
-                $this->telegram->sendPhoto($params);
+                $response = $this->telegram->sendPhoto($params);
             } elseif ($payload->document) {
-                $this->telegram->sendDocument($params);
+                $response = $this->telegram->sendDocument($params);
             } else {
                 $response = $this->telegram->sendMessage($params);
 
@@ -55,6 +61,8 @@ class TelegramChannel
             }
 
             TelegramLoggerEloquent::createOut($params);
+
+            return $response;
         } catch (\Throwable $e) {
             Log::error('Telegram send error: '.$e->getMessage(), [
                 'chat_id' => $chatId,
@@ -70,6 +78,8 @@ class TelegramChannel
             if ($payload->throwOnFailure) {
                 throw $e;
             }
+
+            return null;
         }
     }
 
@@ -103,6 +113,23 @@ class TelegramChannel
 
     private function buildParams(string|int $chatId, TelegramMessagePayload $payload): array
     {
+        if ($payload->editMessageId !== null) {
+            $params = [
+                'chat_id' => $chatId,
+                'message_id' => $payload->editMessageId,
+                'text' => $payload->text,
+                'parse_mode' => $payload->parseMode,
+                'disable_web_page_preview' => $payload->disableWebPagePreview,
+            ];
+
+            // Without reply_markup Telegram drops the message's inline keyboard.
+            if ($payload->replyMarkup !== null) {
+                $params['reply_markup'] = json_encode($payload->replyMarkup);
+            }
+
+            return $params;
+        }
+
         if (! empty($payload->mediaGroup)) {
             $media = [];
             $params = ['chat_id' => $chatId];

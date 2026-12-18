@@ -42,4 +42,10 @@ class TelegramCallbackQueryDto
 
         return $id === null ? null : (int) $id;
     }
+
+    /** Чи має натиснуте повідомлення ще inline-кнопки (Telegram надсилає його поточний вигляд). */
+    public function messageHasButtons(): bool
+    {
+        return ! empty(data_get($this->json, 'message.reply_markup.inline_keyboard'));
+    }
 }

@@ -5,15 +5,18 @@ namespace App\Services\Telegram;
 use App\Models\User;
 use App\Services\Telegram\Dto\TelegramCallbackQueryDto;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Telegram\Bot\Api;
 
 /**
  * Обробляє натискання кнопок у повідомленні про вхід: «Це не я» → «Так / Ні» → завершення всіх сесій.
+ * Кнопки «Прийняти / Відхилити» під заявкою на вступ (`reg:*`) делегує RegistrationDecisionCallback.
  *
  * Виняток із правила «надсилати лише через TelegramChannel»: відповідь на натискання
  * (answerCallbackQuery) і редагування натиснутого повідомлення (editMessage*) — це відповіді на
- * вхідне оновлення в тому самому чаті, а TelegramChannel уміє лише надсилати нові повідомлення.
- * Тому тут Telegram\Bot\Api викликається напряму, і лише тут.
+ * вхідне оновлення в тому самому чаті, а не нові повідомлення. Тому тут і в
+ * RegistrationDecisionCallback Telegram\Bot\Api викликається напряму, і лише там. Повідомлення,
+ * які застосунок редагує сам (без натискання), ідуть через TelegramChannel (editMessageId).
  */
 class TelegramCallbackHandler
 {
@@ -23,7 +26,10 @@ class TelegramCallbackHandler
 
     public const NO = 'sess:no';
 
-    public function __construct(private readonly Api $telegram) {}
+    public function __construct(
+        private readonly Api $telegram,
+        private readonly RegistrationDecisionCallback $registrationDecisions,
+    ) {}
 
     /** Кнопка «Це не я — завершити всі сесії» для повідомлення про вхід. */
     public static function askKeyboard(): array
@@ -48,7 +54,7 @@ class TelegramCallbackHandler
                 'data' => $callbackQuery->getData(),
                 'from_id' => $callbackQuery->getFromId(),
             ]);
-            $toast = __('telegram.sessions_revoke.failed');
+            $toast = __('telegram.callback_failed');
         } finally {
             $this->answer($callbackQuery, $toast);
         }
@@ -61,6 +67,10 @@ class TelegramCallbackHandler
     {
         $data = $callbackQuery->getData();
         $fromId = $callbackQuery->getFromId();
+
+        if (RegistrationDecisionCallback::handles($data)) {
+            return $this->registrationDecisions->handle($callbackQuery);
+        }
 
         if (! in_array($data, [self::ASK, self::YES, self::NO], true) || $fromId === null) {
             return null;
@@ -142,7 +152,8 @@ class TelegramCallbackHandler
     {
         try {
             $this->telegram->answerCallbackQuery(
-                ['callback_query_id' => $callbackQuery->getId()] + ($toast ? ['text' => $toast] : [])
+                // Telegram приймає підказку до 200 символів.
+                ['callback_query_id' => $callbackQuery->getId()] + ($toast ? ['text' => Str::limit($toast, 197)] : [])
             );
         } catch (\Throwable $e) {
             Log::error('Telegram answerCallbackQuery: '.$e->getMessage());

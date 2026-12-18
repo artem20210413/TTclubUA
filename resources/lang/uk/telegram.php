@@ -101,7 +101,31 @@ return [
         'confirm' => 'Завершити всі сесії? Ви вийдете на всіх пристроях.',
         'cancelled' => 'Скасовано. Сесії не змінено.',
         'done' => '🔒 Усі сесії завершено ({count}). Рекомендуємо змінити пароль: /setpassword',
-        'failed' => 'Не вдалося виконати дію. Спробуйте ще раз.',
+    ],
+    // Підказка на натискання будь-якої inline-кнопки, якщо обробка впала (TelegramCallbackHandler).
+    'callback_failed' => 'Не вдалося виконати дію. Спробуйте ще раз.',
+    // Повідомлення з кнопками «Прийняти / Відхилити» під досьє заявки (RegistrationDecisionNotification).
+    // {name}, {admin} — вже екрановані; рядок статусу дописується під текст через порожній рядок.
+    'registration_decision' => [
+        'text' => '📝 <b>Заявка #{id}</b> — {name}',
+        'approved' => '✅ Прийнято · {admin} · {time} · учасник #{member_id}',
+        'rejected' => '❌ Відхилено · {admin} · {time}',
+        'returned' => '↩️ Повернуто в роботу · {admin} · {time}',
+        'already_approved' => '✅ Заявку вже прийнято',
+        'already_rejected' => '❌ Заявку вже відхилено',
+        'button_approve' => '✅ Прийняти',
+        'button_reject' => '❌ Відхилити',
+        'button_approve_yes' => '✅ Так, прийняти',
+        'button_reject_yes' => '❌ Так, відхилити',
+        'button_back' => '↩️ Ні',
+        'confirm_approve' => 'Прийняти заявку #{id}?',
+        'confirm_reject' => 'Відхилити заявку #{id}?',
+        'cancelled' => 'Скасовано.',
+        'approved_toast' => 'Заявку прийнято.',
+        'rejected_toast' => 'Заявку відхилено.',
+        'not_admin' => 'Лише адміністратор може приймати або відхиляти заявки.',
+        'not_found' => 'Заявку не знайдено.',
+        'invalid' => 'Не можна прийняти: {errors}',
     ],
     'auth_code_revoked' => "⚠️ <b>Код для входу анульовано</b>\n\n"
         ."Було {attempts} невдалих спроб ввести код.\n"

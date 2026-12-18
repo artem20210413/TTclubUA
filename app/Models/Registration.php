@@ -3,10 +3,9 @@
 namespace App\Models;
 
 use App\Events\Trigger\Registration\TriggerRegistrationCreatedEvent;
-use App\Http\Requests\RegiserFormRequestOLD;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Request;
 use Laravel\Jetstream\HasProfilePhoto;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -22,6 +21,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property string json
  * @property bool active
  * @property bool approve
+ * @property int|null $telegram_chat_id Чат, куди надіслано повідомлення з кнопками рішення
+ * @property int|null $telegram_message_id Повідомлення з кнопками рішення в цьому чаті
  * @property \Illuminate\Support\Carbon $created_at
  * @property \Illuminate\Support\Carbon $updated_at
  */
@@ -30,9 +31,8 @@ class Registration extends Model implements HasMedia
     use HasProfilePhoto;
     use InteractsWithMedia;
 
-
     protected $dispatchesEvents = [
-//        'created' => TriggerRegistrationCreatedEvent::class,
+        //        'created' => TriggerRegistrationCreatedEvent::class,
     ];
 
     protected static function boot()
@@ -66,8 +66,9 @@ class Registration extends Model implements HasMedia
 
         $json['cities_model'] = City::query()->whereIn('id', [$json['city_id']])->get()->toArray();
 
-        if (isset($json['instagram_nickname']))
-            $json['instagram_nickname'] = str_replace("@", "", $json['instagram_nickname']);
+        if (isset($json['instagram_nickname'])) {
+            $json['instagram_nickname'] = str_replace('@', '', $json['instagram_nickname']);
+        }
 
         $car = $json['car'] ?? null;
         if (isset($car)) {
@@ -94,5 +95,4 @@ class Registration extends Model implements HasMedia
     {
         $this->password = Hash::make($password);
     }
-
 }

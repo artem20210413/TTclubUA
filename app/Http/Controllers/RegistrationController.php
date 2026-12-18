@@ -3,17 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Eloquent\RegistrationEloquent;
-use App\Eloquent\UserEloquent;
 use App\Http\Controllers\Api\ApiException;
-use App\Http\Requests\User\UpdateUserRequest;
-use App\Http\Resources\Car\CarResource;
 use App\Http\Resources\User\UserRegistrationResource;
-use App\Http\Resources\User\UserResource;
 use App\Http\Resources\User\UserWithCarsResource;
 use App\Models\Registration;
-use App\Models\User;
+use App\Notifications\RegistrationDecisionNotification;
+use App\Services\Telegram\Sand\RegistrationSandToTo;
 use Illuminate\Http\Request;
-
 
 class RegistrationController extends Controller
 {
@@ -28,6 +24,7 @@ class RegistrationController extends Controller
             return error($e);
         }
     }
+
     public function count(Request $request)
     {
         try {
@@ -44,7 +41,7 @@ class RegistrationController extends Controller
         try {
             $errors = RegistrationEloquent::validator($registration);
 
-            if (!empty($errors)) {
+            if (! empty($errors)) {
                 return response()->json([
                     'status' => 'error',
                     'messages' => $errors,
@@ -72,15 +69,18 @@ class RegistrationController extends Controller
                 return success(
                     message: 'Створити неможливо',
                     data: [
-                        'errors' => $errors
+                        'errors' => $errors,
                     ], status: 400);
             }
 
-            $user = RegistrationEloquent::create($registration);
+            $admin = auth()->user();
+            $user = RegistrationEloquent::approve($registration, $admin, 'app');
 
-            $registration->active = false;
-            $registration->approve = true;
-            $registration->save();
+            RegistrationSandToTo::updateDecision(
+                $registration,
+                RegistrationDecisionNotification::approvedLine($admin, $user),
+                withButtons: false,
+            );
 
             return success(data: new UserWithCarsResource($user));
         } catch (ApiException $e) {
@@ -95,14 +95,20 @@ class RegistrationController extends Controller
                 throw new ApiException('Користувач вже створено.', 0, 401);
             }
 
-            $registration->active = !$registration->active;
-            $registration->save();
+            $admin = auth()->user();
+            RegistrationEloquent::toggleActive($registration, $admin, 'app');
+
+            RegistrationSandToTo::updateDecision(
+                $registration,
+                $registration->active
+                    ? RegistrationDecisionNotification::returnedLine($admin)
+                    : RegistrationDecisionNotification::rejectedLine($admin),
+                withButtons: (bool) $registration->active,
+            );
 
             return success(data: new UserRegistrationResource($registration));
         } catch (ApiException $e) {
             return error($e);
         }
     }
-
-
 }

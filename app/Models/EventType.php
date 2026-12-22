@@ -20,5 +20,8 @@ class EventType extends Model implements HasMedia
     use HasProfilePhoto;
     use InteractsWithMedia;
 
+    /** Alias of TT Club meetings: only these have «Я буду», reminders and announcements. */
+    public const CLUB_ALIAS = 'event_ttclubua';
+
     public $timestamps = false;
 }

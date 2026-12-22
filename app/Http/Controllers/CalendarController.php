@@ -10,11 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
-
 class CalendarController extends Controller
 {
-
-
     /**
      * GET /calendar?month=2025-02
      *
@@ -33,6 +30,8 @@ class CalendarController extends Controller
 
         // ---- 1. События из events ----
         $events = Event::query()
+            ->with(['eventType', 'media'])
+            ->withAttendance($request->user()?->id)
             ->where('active', 1)
             ->whereBetween('event_date', [$start, $end])
             ->orderBy('event_date')
@@ -45,9 +44,10 @@ class CalendarController extends Controller
                     'url' => $media->getUrl(),
                 ];
             });
+
             return [
                 'type' => $event->eventType->alias,
-                'id' => 'event-' . $event->id,
+                'id' => 'event-'.$event->id,
                 'model_id' => $event->id,
                 'title' => $event->title,
                 'description' => $event->description,
@@ -56,6 +56,8 @@ class CalendarController extends Controller
                 'place' => $event->place,
                 'google_maps' => $event->google_maps_url,
                 'images' => $imageUrls,
+                'attendees_count' => (int) $event->attendees_count,
+                'is_attending' => (bool) $event->is_attending,
             ];
         });
         // ---- 2. Дни рождения из users ----
@@ -79,15 +81,15 @@ class CalendarController extends Controller
                     'url' => $media->getUrl(),
                 ];
             });
-//            $profileImage = $user->getFirstMediaUrl(EnumTypeMedia::PROFILE_PICTURE->value);
-//            $images = $profileImage ? [$profileImage] : [];
+            //            $profileImage = $user->getFirstMediaUrl(EnumTypeMedia::PROFILE_PICTURE->value);
+            //            $images = $profileImage ? [$profileImage] : [];
 
             return [
                 'type' => 'birthday',
-                'id' => 'birthday-' . $user->id,
+                'id' => 'birthday-'.$user->id,
                 'model_id' => $user->id,
                 'title' => $user->name,
-                'description' => 'День народження ' . $user->name,
+                'description' => 'День народження '.$user->name,
                 'date' => $date->toDateString(), // 2025-02-03
                 'time' => null,                  // время для ДР можем не задавать
                 'place' => null,                  // у ДР нет места
@@ -98,38 +100,40 @@ class CalendarController extends Controller
 
         // ---- 3. Объединяем и сортируем ----
         $items = collect()                         // обычная коллекция Support\Collection
-        ->merge($eventItems)
+            ->merge($eventItems)
             ->merge($birthdayItems)
             ->sortBy(function ($item) {
                 // time может быть null (для ДР) — подставим "23:59"
                 $time = $item['time'] ?? '23:59';
-                return $item['date'] . ' ' . $time;
+
+                return $item['date'].' '.$time;
             })
             ->values()
             ->all();
 
-
         return success(data: $items);
 
-//            response()->json([
-//            'month' => $start->format('Y-m'),
-//            'items' => $items,
-//        ]);
+        //            response()->json([
+        //            'month' => $start->format('Y-m'),
+        //            'items' => $items,
+        //        ]);
     }
 
     public function calendarDescription($eventCode)
     {
         try {
 
-            $e = explode("-", $eventCode);
+            $e = explode('-', $eventCode);
             $code = $e[0];
             $id = $e[1];
             $title = null;
             if ($code === 'event') {
                 $event = Event::find($id);
-                if (!$event) throw new ApiException('Подію не знайдено', 0, 404);
+                if (! $event) {
+                    throw new ApiException('Подію не знайдено', 0, 404);
+                }
                 $title = $event->title;
-                $message = "{title}\n\n{description}\n\nДата: {date}\nМісце: {place}\nКарта: {map}"; //\n\nДетальніше: {url}
+                $message = "{title}\n\n{description}\n\nДата: {date}\nМісце: {place}\nКарта: {map}"; // \n\nДетальніше: {url}
                 $url = route('events.show_public', ['event' => $event->id]);
 
                 $message = str_replace('{title}', $event->title, $message);
@@ -141,9 +145,11 @@ class CalendarController extends Controller
                 $message = str_replace('{url}', $url, $message);
             } else {
                 $user = User::find($id);
-                if (!$user) throw new ApiException('Користувача не знайдено', 0, 404);
+                if (! $user) {
+                    throw new ApiException('Користувача не знайдено', 0, 404);
+                }
 
-                $message = "🎂 День народження у {name} буде {birthday}";
+                $message = '🎂 День народження у {name} буде {birthday}';
 
                 $message = str_replace('{name}', $user->name, $message);
                 $message = str_replace('{birthday}', $user->birth_date ? $user->birth_date->translatedFormat('j-го F') : 'Точну дату слід уточнити', $message);
@@ -155,6 +161,4 @@ class CalendarController extends Controller
             return error($e);
         }
     }
-
-
 }

@@ -9,6 +9,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\Car\CarController;
 use App\Http\Controllers\Car\MentionController;
 use App\Http\Controllers\CityController;
+use App\Http\Controllers\EventAttendanceController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\ExternalCarsController;
 use App\Http\Controllers\FcmTokenController;
@@ -141,6 +142,14 @@ Route::get('/calendar', [CalendarController::class, 'list'])->middleware(['auth:
 Route::get('/calendar/{event}/description', [CalendarController::class, 'calendarDescription'])->middleware(['auth:sanctum']);
 Route::group(['prefix' => 'event', 'middleware' => ['auth:sanctum']], static function () {
     Route::get('/', [EventController::class, 'list']);
+
+    // «Я буду» під зустріччю клубу (specs/015-event-attend). /next — перед /{event}.
+    Route::get('/next', [EventController::class, 'next']);
+    Route::get('/{event}', [EventController::class, 'show'])->whereNumber('event');
+    Route::post('/{event}/attend', [EventAttendanceController::class, 'attend'])->whereNumber('event');
+    Route::delete('/{event}/attend', [EventAttendanceController::class, 'unattend'])->whereNumber('event');
+    Route::get('/{event}/attendees', [EventAttendanceController::class, 'attendees'])->whereNumber('event');
+
     Route::post('/', [EventController::class, 'create'])->middleware(['role:admin|copywriter|head-copywriter']);
     Route::put('/{event}', [EventController::class, 'update'])->middleware(['role:admin|copywriter|head-copywriter']);
     Route::put('/{event}/active/{active}', [EventController::class, 'changeActive'])->whereIn('active', [0, 1])->middleware(['role:admin|copywriter|head-copywriter']);

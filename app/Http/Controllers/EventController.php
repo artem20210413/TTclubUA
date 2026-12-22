@@ -5,39 +5,31 @@ namespace App\Http\Controllers;
 use App\Enum\EnumImageQuality;
 use App\Enum\EnumTypeMedia;
 use App\Http\Controllers\Api\ApiException;
-use App\Http\Resources\CityResource;
 use App\Http\Resources\EventResource;
 use App\Http\Resources\EventTypeResource;
-use App\Http\Resources\PublicationResource;
-use App\Http\Resources\PublicationTypeResource;
-use App\Models\City;
+use App\Jobs\SendNewEventPushJob;
 use App\Models\Event;
 use App\Models\EventType;
-use App\Models\Mention;
-use App\Models\Publication;
-use App\Models\PublicationType;
 use App\Services\Image\ImageWebpService;
 use Illuminate\Http\Request;
 
-
 class EventController extends Controller
 {
-
-
     public function list(Request $request)
     {
-        $q = Event::query();
+        $q = Event::query()->with(['eventType.media', 'media'])->withAttendance($request->user()?->id);
 
-        if ($event_type_id = $request->type)
+        if ($event_type_id = $request->type) {
             $q->where('event_type_id', $event_type_id);
+        }
 
         if ($title = $request->search) {
             $title = trim($title);
             $q->where('title', 'like', "%$title%");
         }
 
-        if (!is_null($request->active)) {
-            $q->where('active', (bool)$request->active);
+        if (! is_null($request->active)) {
+            $q->where('active', (bool) $request->active);
         }
 
         if ($date_from = $request->date_from) {
@@ -50,6 +42,27 @@ class EventController extends Controller
         $q->orderByDesc('created_at');
 
         return success(data: EventResource::collection($q->paginate($request->per_page ?? 10)));
+    }
+
+    /** One meeting with the attendance fields, e.g. opened from a push (FR-007). */
+    public function show(Event $event)
+    {
+        return success(data: new EventResource($event->load('eventType')));
+    }
+
+    /** The nearest active TT Club meeting that has not started, or null (FR-008). */
+    public function next(Request $request)
+    {
+        $event = Event::query()
+            ->clubMeetings()
+            ->where('active', 1)
+            ->where('event_date', '>', now())
+            ->orderBy('event_date')
+            ->with('eventType')
+            ->withAttendance($request->user()?->id)
+            ->first();
+
+        return success(data: $event ? new EventResource($event) : null);
     }
 
     public function create(Request $request)
@@ -66,6 +79,11 @@ class EventController extends Controller
 
         // Создаём событие, user_id автоматически запишется в модели через boot()
         $event = Event::create($validated);
+
+        // Announce a new TT Club meeting to all members in the background (specs/015-event-attend, FR-010).
+        if ($event->load('eventType')->isOpenForAttendance() && config('events.new_event_enabled')) {
+            SendNewEventPushJob::dispatch($event->id);
+        }
 
         return success(data: new EventResource($event));
     }
@@ -116,7 +134,9 @@ class EventController extends Controller
     public function eventDeleteImage(Event $event, int $mediaId)
     {
         $media = $event->getMedia(EnumTypeMedia::PHOTO_EVENT->value)->firstWhere('id', $mediaId);
-        if (!$media) throw new ApiException('Фото не знайдено.', 0, 400);
+        if (! $media) {
+            throw new ApiException('Фото не знайдено.', 0, 400);
+        }
         $media->delete();
 
         return success(data: new EventResource($event));
@@ -136,7 +156,6 @@ class EventController extends Controller
             $imageWebp->save($eventType, EnumTypeMedia::PHOTO_EVENT_TYPE);
         }
 
-
         return success(data: new EventTypeResource($eventType));
     }
 
@@ -150,12 +169,13 @@ class EventController extends Controller
     /**
      * Отображает публичную страницу события для шеринга.
      *
-     * @param Event $event
      * @return \Illuminate\Contracts\View\View
      */
     public function showPublic(Event $event)
     {
-        if (!$event->active) abort(404);
+        if (! $event->active) {
+            abort(404);
+        }
 
         return view('events.show', ['event' => $event]);
     }

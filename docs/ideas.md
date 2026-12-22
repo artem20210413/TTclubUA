@@ -59,7 +59,7 @@ the database unless noted otherwise.
 - [ ] TT prices: average price by generation/year, sold per month, average time to sale.
 
 ### Needs new data collection
-- Event attendance: participation in events is not recorded (would need RSVP).
+- Event attendance: 🚧 in progress — «Я буду» for TT Club meetings in `specs/015-event-attend/` (branch `015-event-attend`); attendance is now recorded in `event_attendees`.
 - Purchase requests: they are only sent to Telegram, not stored.
 
 ### Notes for implementation

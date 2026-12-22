@@ -45,3 +45,39 @@ function something()
 {
     // ..
 }
+
+/**
+ * An active TT Club meeting (event type alias event_ttclubua) three days ahead, unless overridden.
+ */
+function clubMeeting(array $attributes = []): App\Models\Event
+{
+    $type = App\Models\EventType::query()->where('alias', App\Models\EventType::CLUB_ALIAS)->first()
+        ?? App\Models\EventType::query()->forceCreate(['name' => 'Події TT Club UA', 'alias' => App\Models\EventType::CLUB_ALIAS, 'sort' => 1]);
+
+    return App\Models\Event::query()->forceCreate(array_merge([
+        'event_type_id' => $type->id,
+        'title' => 'Зустріч клубу',
+        'description' => 'Опис зустрічі',
+        'place' => 'Київ',
+        'event_date' => now()->addDays(3)->setTime(19, 0),
+        'active' => true,
+    ], $attributes));
+}
+
+/**
+ * An active world event (event type alias event_world), not a club meeting.
+ */
+function worldEvent(array $attributes = []): App\Models\Event
+{
+    $type = App\Models\EventType::query()->where('alias', 'event_world')->first()
+        ?? App\Models\EventType::query()->forceCreate(['name' => 'Події світу', 'alias' => 'event_world', 'sort' => 2]);
+
+    return App\Models\Event::query()->forceCreate(array_merge([
+        'event_type_id' => $type->id,
+        'title' => 'Світова подія',
+        'description' => 'Опис події',
+        'place' => 'Мюнхен',
+        'event_date' => now()->addDays(3)->setTime(19, 0),
+        'active' => true,
+    ], $attributes));
+}

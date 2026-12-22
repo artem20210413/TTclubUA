@@ -45,6 +45,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $profile_photo_path
  * @property \Illuminate\Support\Carbon $created_at
  * @property \Illuminate\Support\Carbon $updated_at
+ * @property \Illuminate\Support\Carbon|null $app_first_login_at Перший вхід у застосунок (для тих, хто входив до появи поля, — найраніший відомий слід входу)
  * @property City $cities
  * @property-read \Illuminate\Database\Eloquent\Collection|Session[] $sessions
  * @property-read \Illuminate\Database\Eloquent\Collection|Car[] $cars
@@ -124,6 +125,7 @@ class User extends Authenticatable implements AuditableContract, HasMedia
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_tt' => 'boolean',
+            'app_first_login_at' => 'datetime',
         ];
     }
 
@@ -329,6 +331,32 @@ class User extends Authenticatable implements AuditableContract, HasMedia
     public function getLoginCodeFromCache(): ?string
     {
         return Cache::get($this->getLoginCodeCacheKey());
+    }
+
+    /**
+     * Records the first app login once; later logins keep the first moment.
+     * A base-query update with whereNull: atomic under concurrent logins, and it neither touches updated_at
+     * nor fires model events, so no audit row is written for a login.
+     */
+    public function markAppLogin(): void
+    {
+        if ($this->app_first_login_at !== null) {
+            return;
+        }
+
+        $now = now();
+        $query = static::query()->whereKey($this->getKey());
+
+        $updated = (clone $query)->whereNull('app_first_login_at')->toBase()->update(['app_first_login_at' => $now]);
+
+        // 0 rows: another login has already set it — keep the stored moment.
+        $this->app_first_login_at = $updated ? $now : $query->value('app_first_login_at');
+        $this->syncOriginalAttribute('app_first_login_at');
+    }
+
+    public function hasAppLogin(): bool
+    {
+        return $this->app_first_login_at !== null;
     }
 
     /**

@@ -19,7 +19,8 @@ and a link to the spec.
 
 **Status:** 💡 new · **Added:** 2026-11-22
 
-Admins currently have `GET /api/system/user-stats` (user counts, new users, active in the last hour,
+Admins currently have `GET /api/system/user-stats` (user counts, users who ever logged in to the app
+[`authorized_unique_users`, from `users.app_first_login_at`], new users, active in the last hour,
 users with/without cars), season finance stats, the registrations count, the monthly spotting stats
 in Telegram and the daily digest message stats. Candidates below are computable from data already in
 the database unless noted otherwise.

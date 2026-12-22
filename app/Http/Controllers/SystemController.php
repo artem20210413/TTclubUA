@@ -5,15 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SystemController extends Controller
 {
     /**
      * Получение системной статистики по пользователям.
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function systemUserStats(): JsonResponse
     {
@@ -39,10 +36,10 @@ class SystemController extends Controller
             ->having('token_count', '>', 1)
             ->get();
 
-        // --- Количество уникальных авторизованных пользователей ---
-        $authorizedUniqueUsers = DB::table('personal_access_tokens')
-            ->distinct('tokenable_id')
-            ->count();
+        // --- Количество пользователей, которые хоть раз входили в приложение ---
+        // По users.app_first_login_at, а не по токенам: токены удаляются (выход, «Це не я»,
+        // деактивация, tokens:prune-inactive), а отметка о первом входе остаётся.
+        $authorizedUniqueUsers = User::query()->whereNotNull('app_first_login_at')->count();
 
         // --- Распределение по статусу ---
         $activeUsersCount = User::query()->where('active', true)->count();
@@ -76,14 +73,13 @@ class SystemController extends Controller
             ],
             'users_without_cars' => [
                 'count' => $usersWithoutCars->count(),
-//                'user_ids' => $usersWithoutCars->pluck('id'),
+                //                'user_ids' => $usersWithoutCars->pluck('id'),
             ],
             'users_with_cars' => [
                 'count' => $usersWithCars->count(),
-//                'user_ids' => $usersWithCars->pluck('id'),
+                //                'user_ids' => $usersWithCars->pluck('id'),
             ],
         ]);
 
     }
-
 }

@@ -14,6 +14,7 @@ use App\Http\Controllers\ExternalCarsController;
 use App\Http\Controllers\FcmTokenController;
 use App\Http\Controllers\GoodsController;
 use App\Http\Controllers\HomeBannerController;
+use App\Http\Controllers\HomeBirthdayController;
 use App\Http\Controllers\HomePageController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\MediaController;
@@ -55,6 +56,7 @@ Route::get('/app-config/{platform}', [AppConfigController::class, 'check'])->mid
 
 Route::get('/homepage-data', [HomePageController::class, 'homepageData'])->middleware(['auth:sanctum']);
 Route::get('/home-banners', [HomeBannerController::class, 'index'])->middleware(['auth:sanctum']);
+Route::get('/home/birthdays', [HomeBirthdayController::class, 'index'])->middleware(['auth:sanctum']);
 Route::get('/system/user-stats', [SystemController::class, 'systemUserStats'])->middleware(['auth:sanctum', 'role:'.\App\Enum\EnumUserRoles::ADMIN->value.'|'.\App\Enum\EnumUserRoles::HEAD_COPYWRITER->value]);
 
 Route::get('/user/export', [UserController::class, 'export'])->middleware(['auth:sanctum', 'role:admin']);

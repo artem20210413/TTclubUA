@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
  * Class HomeBanner
  *
  * @property int $id
- * @property string $key Ключ банера головного екрана (merch, partners, costs, world_map, draws, bazaar)
+ * @property string $key Ключ банера головного екрана (merch, partners, costs, world_map, draws, bazaar, birthdays)
  * @property EnumHomeBannerStatus $status Статус: active, inactive, hidden, admin_only
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at

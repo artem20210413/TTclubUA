@@ -27,7 +27,7 @@ class SendingListOfBirthdays extends Command
      *
      * @var string
      */
-    protected $description = 'Command description';
+    protected $description = 'Send the list of birthdays to the welcome chat: 0 = today only, N = N days counting today';
 
     /**
      * Execute the console command.
@@ -37,7 +37,8 @@ class SendingListOfBirthdays extends Command
         $nextDays = (int) $this->argument('nextDays');
         Log::info('search ListOfBirthdays nextDays: '.$nextDays);
 
-        $birthdayPeople = UserEloquent::getBirthdayPeople($nextDays);
+        // 0 (the daily run) means today only, like a 1-day window.
+        $birthdayPeople = UserEloquent::getBirthdayPeople(max(1, $nextDays));
         Notification::send(
             TelegramRecipients::routes(EnumTelegramEvents::LIST_BIRTHDAYS->getIds()),
             new AdHocMessageNotification(new TelegramMessagePayload(

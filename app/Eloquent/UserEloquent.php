@@ -11,6 +11,7 @@ use App\Services\Telegram\Dto\TelegramUserDto;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
@@ -35,37 +36,39 @@ class UserEloquent
         return $query;
     }
 
-    public static function getBirthdayPeople(int $nextDays = 8, ?bool $isActive = null): Collection
+    /**
+     * Active TT members whose birthday is celebrated within $days days counting today
+     * (1 = today only), nearest first, then by name. 29 Feb is celebrated on 1 Mar in non-leap years.
+     *
+     * @return Collection<int, User>
+     */
+    public static function getBirthdayPeople(int $days): Collection
     {
-        $today = Carbon::today();  // Текущая дата
-        $birthdayNext8Days = Carbon::today()->addDays($nextDays);  // Дата через 8 дней
+        $today = Carbon::today();
 
-        // Форматируем дату для сравнения (только месяц и день)
-        $todayFormatted = $today->format('m-d');
-        $birthdayNext8DaysFormatted = $birthdayNext8Days->format('m-d');
-
-        // Получаем пользователей, чьи дни рождения находятся в промежутке от сегодня до 8 дней вперед
-        $users = User::whereRaw('DATE_FORMAT(birth_date, "%m-%d") BETWEEN ? AND ?', [
-            $todayFormatted,
-            $birthdayNext8DaysFormatted,
-        ])
-            ->where('active', true)
-            ->where('is_tt', true);
-        if ($isActive !== null) {
-            $users = $users->where('active', $isActive);
+        // An explicit list of month-days instead of BETWEEN keeps windows across 31 Dec → 1 Jan working.
+        $monthDays = [];
+        for ($offset = 0; $offset < $days; $offset++) {
+            $date = $today->copy()->addDays($offset);
+            $monthDays[] = $date->format('m-d');
+            if ($date->format('m-d') === '03-01' && ! $date->isLeapYear()) {
+                $monthDays[] = '02-29';
+            }
         }
 
-        $users = $users->get();
+        if ($monthDays === []) {
+            return new Collection;
+        }
 
-        // Тут сортируем уже коллекцию по месяцу и дню рождения
-        return $users->sortBy(function ($user) {
-            return Carbon::parse($user->birth_date)->format('m-d');
-        })->values();
-        //        $users->get()->sortBy(function ($user) {
-        //            return Carbon::parse($user->birth_date)->format('m-d');// Получаем месяц и день из даты рождения, игнорируя год
-        //        });
-        //
-        //        return $users;
+        return User::query()
+            ->where('active', true)
+            ->where('is_tt', true)
+            ->whereIn(DB::raw("DATE_FORMAT(birth_date, '%m-%d')"), $monthDays)
+            ->orderBy('name')
+            ->get()
+            // Stable sort: members with the same birthday keep the name order from the query.
+            ->sortBy(fn (User $user) => $user->daysUntilBirthday($today))
+            ->values();
     }
 
     public static function getNewMembersLastNDays(int $days): Collection

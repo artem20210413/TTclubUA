@@ -18,7 +18,7 @@ function actingBannerUser(?string $role = null): User
     return $user;
 }
 
-it('seeds all six home banners as active in the migration', function () {
+it('seeds all home banners as active in the migrations', function () {
     actingBannerUser();
 
     $this->getJson('/api/home-banners')
@@ -32,6 +32,7 @@ it('seeds all six home banners as active in the migration', function () {
                 'world_map' => 'active',
                 'draws' => 'active',
                 'bazaar' => 'active',
+                'birthdays' => 'active',
             ],
         ]);
 });

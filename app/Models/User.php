@@ -241,6 +241,36 @@ class User extends Authenticatable implements AuditableContract, HasMedia
 
     }
 
+    /**
+     * Date of the next birthday celebration, $today included. Pass the same $today to related
+     * calls so a request crossing midnight does not mix two dates.
+     */
+    public function nextBirthday(?Carbon $today = null): ?Carbon
+    {
+        if (! $this->birth_date) {
+            return null;
+        }
+
+        $today ??= Carbon::today();
+        // Carbon::create overflows 29 Feb to 1 Mar in non-leap years: that is the celebration day then.
+        $next = Carbon::create($today->year, $this->birth_date->month, $this->birth_date->day);
+
+        return $next->lt($today)
+            ? Carbon::create($today->year + 1, $this->birth_date->month, $this->birth_date->day)
+            : $next;
+    }
+
+    /**
+     * Whole days from $today until the next birthday celebration, 0 = today.
+     */
+    public function daysUntilBirthday(?Carbon $today = null): ?int
+    {
+        $today ??= Carbon::today();
+        $next = $this->nextBirthday($today);
+
+        return $next ? (int) $today->diffInDays($next) : null;
+    }
+
     public static function findByPhone(string $phone): ?self
     {
         // пример: убираем пробелы, скобки, дефисы

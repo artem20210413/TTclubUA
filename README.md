@@ -77,7 +77,8 @@ Besides the standard Laravel variables (`APP_*`, `DB_*`, `CACHE_STORE`, `QUEUE_C
 | `TELEGRAM_CHAT_TEST_BOT_2` | Test chat. With `APP_ENV=local` **all** messages go here instead of real chats |
 | `LOGIN_CODE_MAX_ATTEMPTS` | Wrong login-code attempts allowed before the code is revoked (default 5) |
 | `SANCTUM_INACTIVITY_DAYS` | An app session (Sanctum token) stops working after this many days without use (default 90, `0` = never); stale tokens are deleted daily by `tokens:prune-inactive` |
-| `GEMINI_API_KEY` | Daily digest summarization |
+| `GEMINI_API_KEY` | Google Gemini: daily digest and monthly mention stats |
+| `GEMINI_MODEL` | Model for the monthly mention stats text (default `gemini-helium`) |
 | `GEMINI_DIGEST_MODEL`, `GEMINI_DIGEST_THINKING` | Digest model (default `gemini-helium`) and its thinking level (`minimal`/`low`/`medium`/`high`, empty = model default). Compare models without sending: `php artisan tg:send-daily-digest 2026-12-22 --preview --model=gemini-3.6-flash` |
 | `GEMINI_DIGEST_FALLBACK_MODEL`, `GEMINI_DIGEST_FALLBACK_THINKING` | Used when the main model fails twice (default `gemini-3.5-flash-lite`, `high`) |
 | `FIREBASE_CREDENTIALS` | Path to the Firebase service-account JSON (push notifications) |

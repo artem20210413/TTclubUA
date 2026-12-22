@@ -5,24 +5,19 @@ namespace App\Services\Gemini;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
-enum GeminiModel: string
-{
-    case FLASH = 'gemini-2.5-flash';
-    case PRO = 'gemini-2.5-pro';
-    case FLASH_THINKING = 'gemini-2.0-flash-thinking';
-}
-
 class GeminiService
 {
     /** dd(GeminiService::generate(Prompt::buildBirthdayPrompt(User::find(1)))->getText()); */
-    public static function generate(string $prompt, GeminiModel $model = GeminiModel::FLASH): GeminiRequestDto
+    public static function generate(string $prompt, ?string $model = null): GeminiRequestDto
     {
-        Log::info("Gemini AI: Sending request to {$model->value}", [
+        $model ??= config('services.gemini.model');
+
+        Log::info("Gemini AI: Sending request to {$model}", [
             'prompt_preview' => mb_substr($prompt, 0, 500).'...', // щоб не забивати лог гігантським текстом
             //            'prompt_preview' => $prompt // щоб не забивати лог гігантським текстом
         ]);
 
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model->value}:generateContent";
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
         $startTime = microtime(true);
         $response = Http::withHeaders([
             'x-goog-api-key' => config('services.gemini.key'),
@@ -47,6 +42,7 @@ class GeminiService
 
         $dto = new GeminiRequestDto($response->json());
         Log::info('Gemini AI: Response received', [
+            'served_by' => $response->json('modelVersion'),
             'duration' => $duration.'s',
             'response_preview' => $dto->getText(),
         ]);

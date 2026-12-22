@@ -18,6 +18,8 @@ return [
     ],
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
+        // Free-form texts (monthly mention stats).
+        'model' => env('GEMINI_MODEL', 'gemini-helium'),
         // Daily digest models; thinking = Gemini thinkingLevel (minimal|low|medium|high, empty = model default).
         'digest' => [
             'primary' => [

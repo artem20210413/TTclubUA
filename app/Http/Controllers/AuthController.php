@@ -103,6 +103,7 @@ class AuthController extends Controller
         RateLimiter::clear($throttleKey);
 
         $token = $user->createToken("auth_$env")->plainTextToken;
+        $user->markAppLogin();
 
         if ($user->telegram_id) {
             $this->sendLoginAlert($user, LoginSuccessNotification::METHOD_PASSWORD, $env, $request->ip());
@@ -237,6 +238,7 @@ class AuthController extends Controller
 
             $user->clearCode();
             $token = $user->createToken("tg_$env")->plainTextToken;
+            $user->markAppLogin();
 
             $this->sendLoginAlert($user, LoginSuccessNotification::METHOD_CODE, $env, $request->ip());
 

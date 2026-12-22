@@ -19,7 +19,8 @@ and a link to the spec.
 
 **Status:** 💡 new · **Added:** 2026-11-22
 
-Admins currently have `GET /api/system/user-stats` (user counts, new users, active in the last hour,
+Admins currently have `GET /api/system/user-stats` (user counts, users who ever logged in to the app
+[`authorized_unique_users`, from `users.app_first_login_at`], new users, active in the last hour,
 users with/without cars), season finance stats, the registrations count, the monthly spotting stats
 in Telegram and the daily digest message stats. Candidates below are computable from data already in
 the database unless noted otherwise.
@@ -33,7 +34,7 @@ the database unless noted otherwise.
 ### App activity (`personal_access_tokens`)
 - [ ] DAU / WAU / MAU and DAU/MAU ratio (currently only "last hour").
 - [ ] Platform and app version distribution (`app_platform`, `app_version`).
-- [ ] Dormant accounts: never logged in to the app, or no activity for 60+ days.
+- [ ] Dormant accounts: never logged in to the app, or no activity for 60+ days. "Never logged in" is now recorded: `users.app_first_login_at` / `has_app_login` (`specs/016-app-first-login/`).
 
 ### Telegram chat
 - [ ] Chat activity trend by day/week (`daily_digests.total_messages` is already stored daily).

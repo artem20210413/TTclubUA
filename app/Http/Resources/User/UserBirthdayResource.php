@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * An upcoming birthday for the app's home screen: no personal data beyond name and avatar.
+ * An upcoming birthday for the app's home screen: no personal data beyond name, avatar and the has_app_login flag.
  *
  * @mixin User
  */
@@ -31,6 +31,7 @@ class UserBirthdayResource extends JsonResource
             'birthday' => $this->nextBirthday($today)?->format('d.m'),
             'days_until' => $daysUntil,
             'is_today' => $daysUntil === 0,
+            'has_app_login' => $this->hasAppLogin(),
         ];
     }
 }

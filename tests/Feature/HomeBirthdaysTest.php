@@ -79,6 +79,7 @@ it('returns only the public fields, with the default avatar when there is no pho
             'birthday' => '12.06',
             'days_until' => 2,
             'is_today' => false,
+            'has_app_login' => false,
         ]);
     expect($response->getContent())
         ->not->toContain('+380501112233')

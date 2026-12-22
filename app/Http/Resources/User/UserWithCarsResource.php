@@ -20,10 +20,10 @@ class UserWithCarsResource extends JsonResource
     public function toArray(Request $request): array
     {
         /** @var User $this */
-//        return parent::toArray($request);
+        //        return parent::toArray($request);
 
         $birthDate = $this?->birth_date ? Carbon::parse($this->birth_date) : null;
-        $default = asset("storage/default/" . EnumTypeMedia::PROFILE_PICTURE->value . ".webp");
+        $default = asset('storage/default/'.EnumTypeMedia::PROFILE_PICTURE->value.'.webp');
         $profileImage = $this->getFirstMediaUrl(EnumTypeMedia::PROFILE_PICTURE->value) ?: $default;
 
         return [
@@ -38,11 +38,12 @@ class UserWithCarsResource extends JsonResource
             'email' => $this->email,
             'phone' => $this->phone,
             'roles' => $this->getRoleNames(),
-            'active' => (bool)$this->active,
+            'active' => (bool) $this->active,
+            'has_app_login' => $this->hasAppLogin(),
             'profile_image' => $profileImage,
             'is_entry_paid' => $this->isSeasonPaid(),
             'cities' => CityResource::collection($this->cities),
-//            'imageUrls' => $imageUrls,
+            //            'imageUrls' => $imageUrls,
             'updated_at' => $this->updated_at?->diffForHumans(),
             'created_at' => $this->created_at?->diffForHumans(),
             'cars' => CarResource::collection($this->cars),

@@ -1,6 +1,7 @@
 <?php
 
 //
+use App\Services\Digest\DigestMessageQuery;
 use App\Services\Monobank\MonobankService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Inspiring;
@@ -23,7 +24,7 @@ app(Schedule::class)->command('tokens:prune-inactive')->dailyAt('03:25');
 // app(Schedule::class)->command('clear:mono-prune 90')->dailyAt('03:30');
 app(Schedule::class)->call(fn () => (new MonobankService)->checkWebhook())->dailyAt('04:00');
 
-app(Schedule::class)->command('tg:send-daily-digest')->dailyAt('22:00');
+app(Schedule::class)->command('tg:send-daily-digest')->dailyAt(DigestMessageQuery::SEND_AT);
 app(Schedule::class)->command('clear:telegram-messages 365')->dailyAt('03:20');
 app(Schedule::class)->command('tg:unpin-expired-messages')->everyFiveMinutes();
 

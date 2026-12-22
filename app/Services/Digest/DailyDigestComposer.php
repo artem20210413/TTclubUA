@@ -45,6 +45,11 @@ class DailyDigestComposer
             return $text;
         }
 
-        return rtrim(mb_substr($text, 0, $max - 1)).'…';
+        $cut = mb_substr($text, 0, $max - 1);
+
+        // Drop the last, incomplete item as a whole: cutting inside its <a> tag would make Telegram reject the message.
+        $lastBreak = mb_strrpos($cut, "\n");
+
+        return rtrim($lastBreak === false ? $cut : mb_substr($cut, 0, $lastBreak)).'…';
     }
 }

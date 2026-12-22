@@ -2,9 +2,6 @@
 
 namespace App\Services\Digest;
 
-use App\Enum\EnumTelegramEvents;
-use App\Enum\EnumTelegramLoggerDirection;
-use App\Models\TelegramMessage;
 use Carbon\CarbonInterface;
 
 /**
@@ -15,25 +12,17 @@ class DailyDigestStatsProvider
 {
     private const TOP_LIMIT = 3;
 
+    public function __construct(private readonly DigestMessageQuery $query) {}
+
     /**
+     * @param  array<int, string>|null  $chatIds
      * @return array{total: int, top: array<string, int>, text: string}
      */
-    public function forDate(CarbonInterface $date): array
+    public function forDate(CarbonInterface $date, ?array $chatIds = null): array
     {
         $empty = ['total' => 0, 'top' => [], 'text' => ''];
 
-        $sourceChats = array_values(array_filter(EnumTelegramEvents::DAILY_DIGEST_COLLECT->getIds()));
-
-        if (empty($sourceChats)) {
-            return $empty;
-        }
-
-        $rows = TelegramMessage::query()
-            ->where('direction', EnumTelegramLoggerDirection::IN->value)
-            ->whereIn('chat_id', $sourceChats)
-            ->whereBetween('created_at', [$date->copy()->startOfDay(), $date->copy()->endOfDay()])
-            ->whereNotNull('text')
-            ->get(['raw']);
+        $rows = $this->query->forDate($date, $chatIds);
 
         $total = $rows->count();
 
@@ -43,7 +32,7 @@ class DailyDigestStatsProvider
 
         $counts = [];
         foreach ($rows as $row) {
-            $author = $this->author($row->raw);
+            $author = DigestMessageQuery::author(data_get($row->raw, 'message.from'));
             if ($author !== null) {
                 $counts[$author] = ($counts[$author] ?? 0) + 1;
             }
@@ -62,17 +51,5 @@ class DailyDigestStatsProvider
         }
 
         return ['total' => $total, 'top' => $top, 'text' => implode("\n", $lines)];
-    }
-
-    private function author(mixed $raw): ?string
-    {
-        $username = data_get($raw, 'message.from.username');
-        if ($username) {
-            return '@'.$username;
-        }
-
-        $firstName = trim((string) data_get($raw, 'message.from.first_name'));
-
-        return $firstName !== '' ? $firstName : null;
     }
 }

@@ -179,3 +179,18 @@ it('previews the club chat without sending or saving anything', function () {
     expect(DailyDigest::count())->toBe(0)
         ->and(sentOnDemandCount())->toBe(0);
 });
+
+it('sends a test digest of the club chat to the test chat only', function () {
+    fakeSummarizer('🔧 Тема дня');
+    config()->set('telegram.chats.test_bot_2', '999');
+    seedIncoming('Привіт');
+
+    $this->artisan('tg:send-daily-digest --test')->assertSuccessful();
+
+    Notification::assertSentOnDemand(
+        AdHocMessageNotification::class,
+        fn ($notification, $channels, $notifiable) => in_array('999', $notifiable->routes, false),
+    );
+    expect(sentOnDemandCount())->toBe(1)
+        ->and(DailyDigest::count())->toBe(0);
+});

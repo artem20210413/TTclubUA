@@ -79,7 +79,7 @@ vendor/bin/sail artisan schedule:work   # планувальник, див. rout
 | `SANCTUM_INACTIVITY_DAYS` | Сесія застосунку (токен Sanctum) перестає діяти після стількох днів без використання (за замовчуванням 90, `0` — ніколи); застарілі токени щодня видаляє `tokens:prune-inactive` |
 | `GEMINI_API_KEY` | Google Gemini: щоденний дайджест і щомісячна статистика згадок |
 | `GEMINI_MODEL` | Модель для тексту щомісячної статистики згадок (типово `gemini-helium`) |
-| `GEMINI_DIGEST_MODEL`, `GEMINI_DIGEST_THINKING` | Модель дайджесту (типово `gemini-helium`) і рівень мислення (`minimal`/`low`/`medium`/`high`, порожньо = типовий для моделі). Порівняти моделі без надсилання: `php artisan tg:send-daily-digest 2026-12-22 --preview --model=gemini-3.6-flash` |
+| `GEMINI_DIGEST_MODEL`, `GEMINI_DIGEST_THINKING` | Модель дайджесту (типово `gemini-helium`) і рівень мислення (`minimal`/`low`/`medium`/`high`, порожньо = типовий для моделі). Порівняти моделі без надсилання: `php artisan tg:send-daily-digest 2026-12-22 --preview --model=gemini-3.6-flash` (`--test` замість `--preview` надсилає результат у тестовий чат) |
 | `GEMINI_DIGEST_FALLBACK_MODEL`, `GEMINI_DIGEST_FALLBACK_THINKING` | Запасна модель, якщо основна двічі не відповіла (типово `gemini-3.5-flash-lite`, `high`) |
 | `FIREBASE_CREDENTIALS` | Шлях до JSON сервісного акаунта Firebase (пуші) |
 | `MONOBANK_TOKEN`, `MONOBANK_JAR_ID` | Банка Monobank для внесків |

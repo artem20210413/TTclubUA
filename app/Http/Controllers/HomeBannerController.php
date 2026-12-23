@@ -23,7 +23,10 @@ class HomeBannerController extends Controller
         $roles = array_map(fn (EnumUserRoles $role) => $role->value, self::CONTENT_MANAGER_ROLES);
         $isContentManager = $request->user()->hasAnyRole($roles);
 
+        // Keys go in screen order; the response stays a "key → status" object for older app versions.
         $statuses = HomeBanner::query()
+            ->orderBy('position')
+            ->orderBy('id')
             ->pluck('status', 'key')
             ->map(fn (EnumHomeBannerStatus $status) => $status->forViewer($isContentManager));
 

@@ -80,3 +80,50 @@ it('does not treat other roles as content managers', function () {
 it('requires authentication', function () {
     $this->getJson('/api/home-banners')->assertUnauthorized();
 });
+
+function bannerKeys($test): array
+{
+    // assertExactJson ignores key order, so the order is checked on the keys themselves.
+    return array_keys($test->getJson('/api/home-banners')->assertOk()->json('data'));
+}
+
+describe('order of home screen blocks', function () {
+    it('returns keys in the current screen order after the migration', function () {
+        actingBannerUser();
+
+        expect(bannerKeys($this))->toBe(['merch', 'partners', 'costs', 'world_map', 'draws', 'bazaar']);
+    });
+
+    it('moves a block when its position changes in the database', function () {
+        HomeBanner::where('key', 'bazaar')->update(['position' => 5]);
+        actingBannerUser();
+
+        expect(bannerKeys($this))->toBe(['bazaar', 'merch', 'partners', 'costs', 'world_map', 'draws']);
+    });
+
+    it('orders blocks with the same position by id', function () {
+        HomeBanner::whereIn('key', ['merch', 'partners'])->update(['position' => 90]);
+        actingBannerUser();
+
+        expect(bannerKeys($this))->toBe(['costs', 'world_map', 'draws', 'bazaar', 'merch', 'partners']);
+    });
+
+    it('puts a block added without a position at the end', function () {
+        HomeBanner::create(['key' => 'birthdays', 'status' => 'active']);
+        actingBannerUser();
+
+        expect(bannerKeys($this))->toBe(['merch', 'partners', 'costs', 'world_map', 'draws', 'bazaar', 'birthdays']);
+    });
+
+    it('uses the same order for content managers and regular members', function () {
+        setBannerStatuses();
+        HomeBanner::where('key', 'draws')->update(['position' => 5]);
+        $expected = ['draws', 'merch', 'partners', 'costs', 'world_map', 'bazaar'];
+
+        actingBannerUser();
+        expect(bannerKeys($this))->toBe($expected);
+
+        actingBannerUser('admin');
+        expect(bannerKeys($this))->toBe($expected);
+    });
+});

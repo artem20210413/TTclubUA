@@ -18,6 +18,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -40,6 +41,21 @@ class SendDailyDigestJob implements ShouldQueue
     public function __construct(?string $date = null)
     {
         $this->date = $date ? CarbonImmutable::parse($date) : CarbonImmutable::today();
+    }
+
+    /**
+     * The queue's retry_after (90 s) is shorter than a slow AI answer, so a second worker could take
+     * the same job while the first still runs and post the digest twice.
+     *
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        return [
+            (new WithoutOverlapping($this->date->toDateString()))
+                ->releaseAfter($this->timeout)
+                ->expireAfter($this->timeout + 30),
+        ];
     }
 
     /**
@@ -82,7 +98,7 @@ class SendDailyDigestJob implements ShouldQueue
             $digest->update([
                 'status' => DailyDigest::STATUS_DELIVERED,
                 'message' => $message,
-                'prompt' => $messages !== [] ? Prompt::buildDailyDigestPrompt($messages) : null,
+                'prompt' => $messages !== [] ? Prompt::dailyDigestInstructions()."\n\n".Prompt::buildDailyDigestInput(array_column($messages, 'line')) : null,
                 'source_message_count' => count($messages),
                 'total_messages' => $statsData['total'],
                 'top_active' => $statsData['top'],

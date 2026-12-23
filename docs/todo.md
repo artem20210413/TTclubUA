@@ -39,7 +39,7 @@ Reviewed: the backend (branch `main`, which is on production) and the mobile app
 | [CR-11](#cr-11--public-registration-form-has-no-rate-limit-or-captcha) | Public registration form has no rate limit or captcha | 🟡 medium | ⬜ | — |
 | [CR-12](#cr-12--app_key-in-envexample) | `APP_KEY` in `.env.example` | 🟡 medium | ⬜ | — |
 | [CR-13](#cr-13--per_page-is-not-limited) | `per_page` is not limited | 🟡 medium | ⬜ | — |
-| [CR-14](#cr-14--prompt-injection-into-the-daily-digest) | Prompt injection into the daily digest | 🟢 low | ⬜ | — |
+| [CR-14](#cr-14--prompt-injection-into-the-daily-digest) | Prompt injection into the daily digest | 🟢 low | 🚧 | `017-digest-quality` |
 | [CR-15](#cr-15--sendcode-reveals-whether-a-phone-is-in-the-club) | `sendCode` reveals whether a phone is in the club | 🟢 low | ⬜ | — |
 | [CR-16](#cr-16--registration-approve-and-change-active-answer-401-instead-of-409) | Registration `approve` / `change-active` answer 401 instead of 409 | 🟡 medium | ⬜ | — |
 | [CR-17](#cr-17--fa-fa-push-names-the-wrong-member) | "Фа-фа" push names the wrong member | 🟡 medium | ⬜ | — |
@@ -184,12 +184,12 @@ List endpoints take `per_page` as is, so a client can ask for a huge page.
 
 ### CR-14 — Prompt injection into the daily digest
 
-**Status:** ⬜ to do · low risk
+**Status:** 🚧 done in branch `017-digest-quality`, not in `dev` yet
 
 The Gemini digest takes text from the chat, so a member can slip in an instruction and the bot will
 publish something on behalf of the club.
 
-- [ ] Mark chat messages as data in the prompt; check the output (length, links, mentions) before publishing.
+- [x] Mark chat messages as data in the prompt; check the output (length, links, mentions) before publishing.
 
 ### CR-15 — `sendCode` reveals whether a phone is in the club
 

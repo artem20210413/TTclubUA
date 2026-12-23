@@ -5,14 +5,10 @@ namespace App\Services\Digest\Contracts;
 interface DigestSummarizer
 {
     /**
-     * Summarize a day's chat messages into a concise Ukrainian digest of useful
-     * highlights (buy/sell, arrangements, notable Q&A). Must not fabricate content
-     * that is not present in the input.
+     * @param  array<int, array{line: string, link: string|null}>  $messages  From DailyDigestCollector, keyed by message id.
+     * @return string Telegram HTML; empty when there is nothing worth telling.
      *
-     * @param  array<int, string>  $messages  Trimmed, deduped chat message texts for the day.
-     * @return string Concise Ukrainian summary.
-     *
-     * @throws \Throwable When the AI backend is unavailable (the job will retry).
+     * @throws \Throwable When no model gave a usable answer (the job then retries).
      */
     public function summarize(array $messages): string;
 }

@@ -6,11 +6,13 @@ use App\Models\TelegramMessage;
 use App\Models\User;
 use App\Notifications\AdHocMessageNotification;
 use App\Services\Digest\Contracts\DigestSummarizer;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 
 const MAIN_CHAT = '111222';
 
 beforeEach(function () {
+    $this->travelTo(today()->setTime(21, 0)); // a message sent after 22:00 belongs to the next digest
     config()->set('telegram.chats.tt_club_ua', MAIN_CHAT);   // DAILY_DIGEST_COLLECT source
     config()->set('telegram.chats.test_bot_2', MAIN_CHAT);   // DAILY_DIGEST delivery
     Notification::fake();
@@ -148,4 +150,47 @@ it('falls back to greetings only when AI fails but birthdays exist (FR-008, gree
     expect($digest->status)->toBe(DailyDigest::STATUS_GREETINGS_ONLY)
         ->and($digest->message)->toContain('Оля')
         ->and(sentOnDemandCount())->toBe(1);
+});
+
+it('does not run while another worker is still processing the same day', function () {
+    fakeSummarizer();
+    seedIncoming('Привіт');
+    $job = new SendDailyDigestJob;
+    $lock = Cache::lock($job->middleware()[0]->getLockKey($job), 60);
+    $lock->get();
+
+    dispatch_sync($job);
+    expect(sentOnDemandCount())->toBe(0);
+
+    $lock->release();
+    SendDailyDigestJob::dispatchSync();
+    expect(sentOnDemandCount())->toBe(1);
+});
+
+it('previews the club chat without sending or saving anything', function () {
+    fakeSummarizer('🔧 Тема дня');
+    config()->set('telegram.chats.test_bot_2', '999');
+    seedIncoming('Привіт');
+
+    $this->artisan('tg:send-daily-digest --preview')
+        ->expectsOutputToContain('🔧 Тема дня')
+        ->assertSuccessful();
+
+    expect(DailyDigest::count())->toBe(0)
+        ->and(sentOnDemandCount())->toBe(0);
+});
+
+it('sends a test digest of the club chat to the test chat only', function () {
+    fakeSummarizer('🔧 Тема дня');
+    config()->set('telegram.chats.test_bot_2', '999');
+    seedIncoming('Привіт');
+
+    $this->artisan('tg:send-daily-digest --test')->assertSuccessful();
+
+    Notification::assertSentOnDemand(
+        AdHocMessageNotification::class,
+        fn ($notification, $channels, $notifiable) => in_array('999', $notifiable->routes, false),
+    );
+    expect(sentOnDemandCount())->toBe(1)
+        ->and(DailyDigest::count())->toBe(0);
 });

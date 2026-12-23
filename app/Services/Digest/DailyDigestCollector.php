@@ -2,125 +2,92 @@
 
 namespace App\Services\Digest;
 
-use App\Enum\EnumTelegramEvents;
-use App\Enum\EnumTelegramLoggerDirection;
 use App\Models\TelegramMessage;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 
 /**
- * Gathers a day's incoming chat messages from the configured source chats,
- * trimmed and deduped, ready to feed the summarizer with minimal tokens (FR-011).
+ * Turns a digest day's chat messages into compact lines for the summarizer:
+ * "#id HH:MM author ↩#replied_id: text" (FR-011).
  */
 class DailyDigestCollector
 {
-    /** Cap on messages fed to the AI to keep token usage bounded. */
-    private const MAX_MESSAGES = 400;
+    /** Safety cap; the busiest day so far had about 800 messages. The newest ones are kept. */
+    private const MAX_MESSAGES = 2000;
 
-    /** Per-message character cap. */
-    private const MAX_MESSAGE_LENGTH = 500;
+    private const MAX_MESSAGE_LENGTH = 700;
+
+    private const MAX_QUOTE_LENGTH = 120;
+
+    public function __construct(private readonly DigestMessageQuery $query) {}
 
     /**
-     * @return array<int, string>
+     * @param  array<int, string>|null  $chatIds
+     * @return array<int, array{line: string, link: string|null}> Keyed by Telegram message id.
      */
-    public function forDate(CarbonInterface $date): array
+    public function forDate(CarbonInterface $date, ?array $chatIds = null): array
     {
-        $sourceChats = array_values(array_filter(EnumTelegramEvents::DAILY_DIGEST_COLLECT->getIds()));
-
-        if (empty($sourceChats)) {
-            return [];
-        }
-
-        $messages = TelegramMessage::query()
-            ->where('direction', EnumTelegramLoggerDirection::IN->value)
-            ->whereIn('chat_id', $sourceChats)
-            ->whereBetween('created_at', [$date->copy()->startOfDay(), $date->copy()->endOfDay()])
-            ->whereNotNull('text')
-            ->orderBy('id')
-            ->get(['text', 'raw', 'chat_id', 'message_id']);
-
-        $seen = [];
         $result = [];
 
-        foreach ($messages as $message) {
-            $text = trim((string) $message->text);
+        foreach ($this->query->forDate($date, $chatIds)->take(-self::MAX_MESSAGES) as $message) {
+            // Older rows have no message_id column value, so fall back to the raw payload.
+            $id = (int) ($message->message_id ?: data_get($message->raw, 'message.message_id'));
 
-            if ($text === '') {
-                continue;
-            }
-
-            $text = mb_substr($text, 0, self::MAX_MESSAGE_LENGTH);
-
-            // Prefix with the author's @username (when present) so the summary can tag people.
-            $author = $this->authorHandle($message->raw);
-            $clean = $author ? "{$author}: {$text}" : $text;
-
-            // Add reply context so the AI understands what a message is answering.
-            if ($reply = $this->replyContext($message->raw)) {
-                $clean .= " {$reply}";
-            }
-
-            $key = mb_strtolower($clean);
-            if (isset($seen[$key])) {
-                continue; // dedupe repeated lines (before appending the unique link)
-            }
-            $seen[$key] = true;
-
-            // Append a jump link to the exact message so the summary can point to it.
-            // message_id column is not populated on ingest, so fall back to the raw payload.
-            $messageId = $message->message_id ?: data_get($message->raw, 'message.message_id');
-            if ($link = $this->messageLink($message->chat_id, $messageId)) {
-                $clean .= " 🔗{$link}";
-            }
-
-            $result[] = $clean;
-
-            if (count($result) >= self::MAX_MESSAGES) {
-                break;
-            }
+            $result[$id] = [
+                'line' => $this->line($id, $message, $result),
+                'link' => $this->messageLink((string) $message->chat_id, $id),
+            ];
         }
 
         return $result;
     }
 
     /**
-     * Extract the message author's @username from the stored raw webhook payload.
+     * @param  array<int, mixed>  $known  Messages already in the list: a reply to one of them needs no quote.
      */
-    private function authorHandle(mixed $raw): ?string
+    private function line(int $id, TelegramMessage $message, array $known): string
     {
-        $username = data_get($raw, 'message.from.username');
+        $raw = data_get($message->raw, 'message', []);
 
-        return $username ? '@'.$username : null;
+        $head = array_filter([
+            "#{$id}",
+            isset($raw['date']) ? Carbon::createFromTimestamp($raw['date'], config('app.timezone'))->format('H:i') : null,
+            DigestMessageQuery::author($raw['from'] ?? null),
+            $this->reply($raw['reply_to_message'] ?? null, $known),
+        ]);
+
+        return implode(' ', $head).': '.$this->oneLine(DigestMessageQuery::content($message), self::MAX_MESSAGE_LENGTH);
     }
 
-    /**
-     * Build a compact "in reply to" hint from raw.message.reply_to_message so the
-     * summary understands the thread. Returns null when the message is not a reply.
-     */
-    private function replyContext(mixed $raw): ?string
+    private function reply(?array $reply, array $known): ?string
     {
-        $replyText = trim((string) data_get($raw, 'message.reply_to_message.text'));
-
-        if ($replyText === '') {
+        if ($reply === null) {
             return null;
         }
 
-        $replyAuthor = data_get($raw, 'message.reply_to_message.from.username');
-        $who = $replyAuthor ? '@'.$replyAuthor : 'повідомлення';
-        $quote = mb_substr($replyText, 0, 120);
+        $id = $reply['message_id'] ?? null;
 
-        return "(↩ у відповідь {$who}: \"{$quote}\")";
+        if ($id !== null && isset($known[$id])) {
+            return "↩#{$id}";
+        }
+
+        $quote = $this->oneLine($reply['text'] ?? $reply['caption'] ?? '[медіа]', self::MAX_QUOTE_LENGTH);
+
+        return trim('↩ '.DigestMessageQuery::author($reply['from'] ?? null))." «{$quote}»";
+    }
+
+    /** One message = one line, so chat text cannot imitate another message. */
+    private function oneLine(string $text, int $max): string
+    {
+        return mb_substr((string) preg_replace('/\s+/u', ' ', $text), 0, $max);
     }
 
     /**
-     * Build a deep link to a specific supergroup message (t.me/c/<internal>/<id>).
-     * Only supergroup chat ids (prefixed with -100) can be linked this way.
+     * Deep link to a supergroup message (t.me/c/<internal>/<id>); only -100… chats can be linked this way.
      */
-    private function messageLink(mixed $chatId, mixed $messageId): ?string
+    private function messageLink(string $chatId, int $messageId): ?string
     {
-        $chatId = (string) $chatId;
-        $messageId = (string) $messageId;
-
-        if ($messageId === '' || ! str_starts_with($chatId, '-100')) {
+        if ($messageId === 0 || ! str_starts_with($chatId, '-100')) {
             return null;
         }
 

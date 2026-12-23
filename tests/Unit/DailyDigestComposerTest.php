@@ -32,3 +32,12 @@ it('caps the message to the Telegram limit while keeping stats and greeting inta
         ->and($message)->toContain($stats)
         ->and($message)->toEndWith($greeting);
 });
+
+it('drops whole items when trimming so links stay valid HTML', function () {
+    $item = '🔧 '.str_repeat('текст ', 50).'<a href="https://t.me/c/123/1">детальніше</a>';
+    $message = (new DailyDigestComposer)->compose(implode("\n\n", array_fill(0, 20, $item)));
+
+    expect(mb_strlen($message))->toBeLessThanOrEqual(4096)
+        ->and(substr_count($message, '<a href'))->toBe(substr_count($message, '</a>'))
+        ->and($message)->toEndWith('</a>…');
+});

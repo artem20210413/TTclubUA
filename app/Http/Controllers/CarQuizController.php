@@ -21,7 +21,7 @@ class CarQuizController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        return $this->quizResponse($this->quizzes->find($this->quizzes->today()), $request->user());
+        return $this->quizResponse($this->quizzes->current(), $request->user());
     }
 
     public function answer(AnswerCarQuizRequest $request, CarQuiz $quiz): JsonResponse

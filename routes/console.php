@@ -29,7 +29,7 @@ app(Schedule::class)->command('tg:send-daily-digest')->dailyAt(DigestMessageQuer
 app(Schedule::class)->command('clear:telegram-messages 365')->dailyAt('03:20');
 app(Schedule::class)->command('tg:unpin-expired-messages')->everyFiveMinutes();
 
-// Загадку створює лише ця команда: якщо вона не спрацювала, її треба запустити вручну.
+// Якщо команда не спрацює, загадку створить перший запит дня; про невдачу команда пише в чат системних помилок.
 app(Schedule::class)->command('quiz:create')->dailyAt(config('quiz.day_starts_at'))->timezone(CarQuizService::TIMEZONE);
 
 app(Schedule::class)->command('tg:sending-list-of-birthdays 0')->dailyAt('09:00');

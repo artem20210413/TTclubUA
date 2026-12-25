@@ -7,11 +7,13 @@ use App\Models\CarModel;
 use App\Models\CarQuiz;
 use App\Models\CarQuizAnswer;
 use App\Models\User;
+use App\Services\Quiz\CarQuizService;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Telegram\Bot\Api;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -64,6 +66,18 @@ function quizMember(array $attributes = []): User
 function createQuiz(): void
 {
     Artisan::call('quiz:create');
+}
+
+/** Expects exactly one message to the system errors chat. */
+function expectQuizAlert(string $text): void
+{
+    config(['telegram.chats.system_errors' => 'errors-chat']);
+    $api = Mockery::mock(Api::class);
+    app()->instance(Api::class, $api);
+    $api->shouldReceive('sendMessage')
+        ->once()
+        ->withArgs(fn (array $params) => $params['chat_id'] === 'errors-chat' && str_contains($params['text'], $text))
+        ->andReturn([]);
 }
 
 function getQuiz(User $user): array
@@ -146,8 +160,6 @@ describe('quiz of the day', function () {
             ->and(quizStats($user)['month'])->toBe('2026-12');
 
         quizNow('2027-01-01 12:00');
-        expect(getQuiz($user)['quiz'])->toBeNull();
-        createQuiz();
         expect(getQuiz($user)['quiz']['date'])->toBe('2027-01-01')
             ->and(quizStats($user)['month'])->toBe('2027-01');
     });
@@ -290,22 +302,28 @@ describe('quiz:create', function () {
         expect(getQuiz(quizMember())['quiz']['id'])->toBe(CarQuiz::sole()->id);
     });
 
-    it('is the only way to create a quiz: opening the game does not', function () {
+    it('is not required: the first opening of the game creates a missing quiz', function () {
         collect(range(1, 3))->each(fn () => quizCar());
-        $user = quizMember();
 
-        expect(getQuiz($user)['quiz'])->toBeNull();
-        quizStats($user);
-        expect(CarQuiz::count())->toBe(0);
+        $quiz = getQuiz(quizMember())['quiz'];
 
-        createQuiz();
-        expect(getQuiz($user)['quiz']['id'])->toBe(CarQuiz::sole()->id);
+        expect($quiz['id'])->toBe(CarQuiz::sole()->id);
+        $this->artisan('quiz:create')->expectsOutputToContain('вже є')->assertSuccessful();
     });
 
-    it('fails when there is nothing to pick', function () {
+    it('fails and tells the system errors chat when there is nothing to pick', function () {
+        expectQuizAlert('немає авто');
+
         $this->artisan('quiz:create')->assertFailed();
 
         expect(CarQuiz::count())->toBe(0);
+    });
+
+    it('fails and tells the system errors chat about an exception', function () {
+        $this->mock(CarQuizService::class)->shouldReceive('current')->andThrow(new RuntimeException('disk <full>'));
+        expectQuizAlert('disk &lt;full&gt;');
+
+        $this->artisan('quiz:create')->assertFailed();
     });
 });
 

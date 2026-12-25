@@ -58,7 +58,7 @@ class CarQuizStatsService
             'last_month' => $this->withUsers($this->topPoints($lastMonthScores), ['points', 'tries']),
             'best_streaks' => $this->withUsers($records['streaks'], ['streak']),
             'most_first' => $this->withUsers($records['first'], ['count']),
-            'my' => $this->my($user),
+            'my' => $this->my($user, $scores),
         ];
     }
 
@@ -96,14 +96,20 @@ class CarQuizStatsService
     }
 
     /**
-     * @return array<string, int>
+     * Points and place of the month, the rest for all time.
+     *
+     * @return array<string, int|null>
      */
-    private function my(User $user): array
+    private function my(User $user, Collection $monthScores): array
     {
+        $month = $this->topPoints($monthScores)->firstWhere('user_id', $user->id);
         $answered = CarQuizAnswer::query()->where('user_id', $user->id)->count();
         $correct = CarQuizAnswer::query()->where('user_id', $user->id)->where('is_correct', true)->count();
 
         return [
+            'points' => $month['points'] ?? 0,
+            'place' => $month['place'] ?? null,
+            'total_points' => (int) CarQuizAnswer::query()->where('user_id', $user->id)->sum('points'),
             'answered' => $answered,
             'correct' => $correct,
             'percent' => $answered ? (int) round($correct / $answered * 100) : 0,

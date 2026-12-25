@@ -390,6 +390,7 @@ describe('score', function () {
         expect(getQuiz($user)['me']['streak'])->toBe(1)
             ->and(getQuiz($other)['me']['streak'])->toBe(3)
             ->and(quizStats($user)['my'])->toBe([
+                'points' => 3, 'place' => 1, 'total_points' => 3,
                 'answered' => 4, 'correct' => 3, 'percent' => 75, 'streak' => 1, 'best_streak' => 3, 'first_count' => 0,
             ]);
     });
@@ -408,6 +409,7 @@ describe('score', function () {
         expect($stats['top_points'])->toHaveCount(21)
             ->and($stats['top_tries'])->toHaveCount(21)
             ->and($stats['best_streaks'])->toHaveCount(21)
+            ->and($stats['my'])->toMatchArray(['points' => 1, 'place' => 21, 'total_points' => 4])
             ->and($stats['top_points'][20])->toMatchArray(['place' => 21, 'points' => 1, 'tries' => 2])
             ->and($stats['top_points'][20]['user']['id'])->toBe($last->id)
             ->and(collect($stats['top_points'])->pluck('user.id'))->not->toContain($inactive->id);
@@ -424,7 +426,10 @@ describe('statistics', function () {
             'last_month' => [],
             'best_streaks' => [],
             'most_first' => [],
-            'my' => ['answered' => 0, 'correct' => 0, 'percent' => 0, 'streak' => 0, 'best_streak' => 0, 'first_count' => 0],
+            'my' => [
+                'points' => 0, 'place' => null, 'total_points' => 0,
+                'answered' => 0, 'correct' => 0, 'percent' => 0, 'streak' => 0, 'best_streak' => 0, 'first_count' => 0,
+            ],
         ]);
     });
 

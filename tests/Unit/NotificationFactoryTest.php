@@ -14,8 +14,7 @@ it('names the member who noticed the car, not the recipient', function () {
 
     $payload = NotificationFactory::mentionCreated($mention);
 
-    expect($payload['body'])->toContain('Іван')
-        ->and($payload['body'])->not->toContain('Настя')
+    expect($payload['body'])->toBe('Іван передає Фа-Фа твоїй ТТшці - AA1234BB.')
         ->and($payload['user_id'])->toBe(2)
         ->and($payload['data']['sender_id'])->toBe(1);
 });

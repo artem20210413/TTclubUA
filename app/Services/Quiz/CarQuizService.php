@@ -38,7 +38,10 @@ class CarQuizService
         return CarQuiz::query()->where('quiz_date', $date->toDateString())->first();
     }
 
-    /** Today's quiz; the first request of the day creates it. Null when there are not enough cars or owners. */
+    /**
+     * Today's quiz, created if missing: normally by quiz:create at day_starts_at, else by the first request.
+     * Null when there are not enough cars or owners.
+     */
     public function current(): ?CarQuiz
     {
         $date = $this->today();

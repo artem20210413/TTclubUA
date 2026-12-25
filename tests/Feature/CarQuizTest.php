@@ -8,6 +8,7 @@ use App\Models\CarQuiz;
 use App\Models\CarQuizAnswer;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -251,6 +252,32 @@ describe('quiz of the day', function () {
     });
 });
 
+describe('quiz:create', function () {
+    it('runs every day at 09:00 Kyiv time', function () {
+        $event = collect(app(Schedule::class)->events())
+            ->sole(fn ($event) => str_contains($event->command ?? '', 'quiz:create'));
+
+        expect($event->expression)->toBe('0 9 * * *')
+            ->and($event->timezone)->toBe('Europe/Kyiv');
+    });
+
+    it('creates the quiz once and members get the same one', function () {
+        collect(range(1, 3))->each(fn () => quizCar());
+        quizNow('2026-12-26 09:00');
+
+        $this->artisan('quiz:create')->expectsOutputToContain('Загадку на 26.12.2026 створено')->assertSuccessful();
+        $this->artisan('quiz:create')->expectsOutputToContain('Загадка на 26.12.2026 вже є')->assertSuccessful();
+
+        expect(getQuiz(quizMember())['quiz']['id'])->toBe(CarQuiz::sole()->id);
+    });
+
+    it('fails when there is nothing to pick', function () {
+        $this->artisan('quiz:create')->assertFailed();
+
+        expect(CarQuiz::count())->toBe(0);
+    });
+});
+
 describe('answer', function () {
     beforeEach(function () {
         collect(range(1, 3))->each(fn () => quizCar());
@@ -356,7 +383,7 @@ describe('score', function () {
         pastQuiz('2026-12-21', [$user->id => 1]);
         pastQuiz('2026-12-22', [$user->id => 1]);
         pastQuiz('2026-12-23', [$other->id => 1]);
-        // There was no quiz on 2026-12-24: nobody opened the game, so the streak goes on.
+        // There was no quiz on 2026-12-24, so the streak goes on.
         pastQuiz('2026-12-25', [$user->id => 0, $other->id => 1]);
         pastQuiz('2026-12-26', [$other->id => 1]);
 

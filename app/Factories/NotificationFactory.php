@@ -13,11 +13,12 @@ class NotificationFactory
      */
     public static function mentionCreated(Mention $mention): array
     {
-        $caughtUser = $mention->caughtUser;
+        // Ім'я того, хто помітив авто, а не отримувача сповіщення.
+        $ownerName = $mention->owner?->name ?? 'Учасник клубу';
         return [
             'user_id' => $mention->caught_user_id,
             'title' => 'Тебе зловили! 📸',
-            'body' => "{$caughtUser->name} помітив твою ТТшку - {$mention->car->getGeneralLicensePlate()}.",
+            'body' => "{$ownerName} помітив твою ТТшку - {$mention->car->getGeneralLicensePlate()}.",
             'type' => NotificationsPushType::FA_FA,
             'data' => [
                 'mention_id' => $mention->id,

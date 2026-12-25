@@ -28,6 +28,7 @@ class CarQuizController extends Controller
     {
         try {
             $this->quizzes->answer($quiz, $request->user(), $request->integer('user_id'));
+            $this->stats->forgetRecords();
 
             return $this->quizResponse($quiz->refresh(), $request->user());
         } catch (ApiException $e) {

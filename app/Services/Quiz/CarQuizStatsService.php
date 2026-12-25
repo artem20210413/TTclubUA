@@ -11,16 +11,11 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Scores of the "Чия це TT?" game. Everything is counted from answers; the month is the month of the quiz day.
+ * Scores of the "Чия це TT?" game. Tables list everyone who played, with places.
+ * Everything is counted from answers; the month is the month of the quiz day.
  */
 class CarQuizStatsService
 {
-    private const LIST_LIMIT = 20;
-
-    private const RECORDS_LIMIT = 3;
-
-    private const WINNER_PLACES = 3;
-
     private const RECORDS_CACHE_KEY = 'car_quiz:records';
 
     private const RECORDS_CACHE_SECONDS = 600;
@@ -53,22 +48,24 @@ class CarQuizStatsService
         $today = $this->quizzes->today();
         $scores = $this->monthScores($today);
         $lastMonthScores = $this->monthScores($today->copy()->subMonthNoOverflow());
-        $records = Cache::remember(self::RECORDS_CACHE_KEY, self::RECORDS_CACHE_SECONDS, fn () => $this->records());
+        $records = $this->records();
 
         return [
             'today' => $this->today($today),
             'month' => $today->format('Y-m'),
-            'top_points' => $this->withUsers($this->topPoints($scores)->take(self::LIST_LIMIT), ['points', 'tries']),
-            'top_tries' => $this->withUsers($this->topTries($scores)->take(self::LIST_LIMIT), ['points', 'tries']),
-            // Equal points share a place, so there may be more rows than places.
-            'last_month_winners' => $this->withUsers(
-                $this->topPoints($lastMonthScores)->where('place', '<=', self::WINNER_PLACES),
-                ['points', 'tries'],
-            ),
-            'best_streaks' => $this->withUsers(collect($records['streaks']), ['streak']),
-            'most_first' => $this->withUsers(collect($records['first']), ['count']),
+            'top_points' => $this->withUsers($this->topPoints($scores), ['points', 'tries']),
+            'top_tries' => $this->withUsers($this->topTries($scores), ['points', 'tries']),
+            'last_month' => $this->withUsers($this->topPoints($lastMonthScores), ['points', 'tries']),
+            'best_streaks' => $this->withUsers($records['streaks'], ['streak']),
+            'most_first' => $this->withUsers($records['first'], ['count']),
             'my' => $this->my($user),
         ];
+    }
+
+    /** Call after a new answer, so that the member sees themselves in the records at once. */
+    public function forgetRecords(): void
+    {
+        Cache::forget(self::RECORDS_CACHE_KEY);
     }
 
     /**
@@ -88,7 +85,6 @@ class CarQuizStatsService
             ->with('user.media')
             ->orderBy('answered_at')
             ->orderBy('id')
-            ->limit(self::LIST_LIMIT)
             ->get();
 
         return [
@@ -143,7 +139,7 @@ class CarQuizStatsService
 
     private function topPoints(Collection $scores): Collection
     {
-        return $this->ranked($scores->where('points', '>', 0), 'points', 'correct');
+        return $this->ranked($scores, 'points', 'correct');
     }
 
     private function topTries(Collection $scores): Collection
@@ -251,30 +247,34 @@ class CarQuizStatsService
     }
 
     /**
-     * All-time records as plain numbers, ready for the cache.
+     * All-time records of active members. Only raw numbers are cached: a member deactivated later
+     * must not keep a place.
      *
-     * @return array{streaks: array<int, array<string, int>>, first: array<int, array<string, int>>}
+     * @return array{streaks: Collection, first: Collection}
      */
     private function records(): array
     {
+        $values = Cache::remember(self::RECORDS_CACHE_KEY, self::RECORDS_CACHE_SECONDS, fn () => [
+            'streaks' => $this->bestStreaks(),
+            'first' => CarQuiz::query()
+                ->whereNotNull('first_user_id')
+                ->groupBy('first_user_id')
+                ->selectRaw('first_user_id, COUNT(*) as total')
+                ->pluck('total', 'first_user_id')
+                ->all(),
+        ]);
         $activeIds = User::query()->where('active', 1)->orderBy('name')->orderBy('id')->pluck('id');
-        $firstCounts = CarQuiz::query()
-            ->whereNotNull('first_user_id')
-            ->groupBy('first_user_id')
-            ->selectRaw('first_user_id, COUNT(*) as total')
-            ->pluck('total', 'first_user_id')
-            ->all();
 
-        $top = fn (array $values, string $field) => $this->ranked(
+        $table = fn (array $values, string $field) => $this->ranked(
             $activeIds
                 ->filter(fn (int $id) => isset($values[$id]))
                 ->map(fn (int $id) => ['user_id' => $id, $field => (int) $values[$id]]),
             $field,
-        )->take(self::RECORDS_LIMIT)->all();
+        );
 
         return [
-            'streaks' => $top($this->bestStreaks(), 'streak'),
-            'first' => $top($firstCounts, 'count'),
+            'streaks' => $table($values['streaks'], 'streak'),
+            'first' => $table($values['first'], 'count'),
         ];
     }
 }

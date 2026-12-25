@@ -268,7 +268,7 @@ describe('answer', function () {
             ->assertJsonPath('data.quiz.result.is_first', false)
             ->assertJsonPath('data.quiz.result.owner.id', $this->quiz->owner_id)
             ->assertJsonPath('data.me.tries', 1)
-            ->assertJsonPath('data.me.place', null)
+            ->assertJsonPath('data.me.place', 1)
             ->assertJsonPath('data.me.streak', 1);
 
         answerQuiz($first, $this->quiz->id, $this->quiz->owner_id)->assertOk()
@@ -367,7 +367,7 @@ describe('score', function () {
             ]);
     });
 
-    it('shares places, keeps the real place outside the top 20 and counts only this month', function () {
+    it('shares places, lists everyone who played and counts only this month', function () {
         $leaders = User::factory()->count(20)->create();
         [$last, $inactive] = [quizMember(), quizMember(['active' => 0])];
         pastQuiz('2026-11-30', [$last->id => 3]);
@@ -378,9 +378,12 @@ describe('score', function () {
             ->and(getQuiz($leaders[0])['me']['place'])->toBe(1);
 
         $stats = quizStats($last);
-        expect($stats['top_points'])->toHaveCount(20)
-            ->and(collect($stats['top_points'])->pluck('place')->unique()->all())->toBe([1])
-            ->and(collect($stats['top_points'])->pluck('user.id'))->not->toContain($last->id, $inactive->id);
+        expect($stats['top_points'])->toHaveCount(21)
+            ->and($stats['top_tries'])->toHaveCount(21)
+            ->and($stats['best_streaks'])->toHaveCount(21)
+            ->and($stats['top_points'][20])->toMatchArray(['place' => 21, 'points' => 1, 'tries' => 2])
+            ->and($stats['top_points'][20]['user']['id'])->toBe($last->id)
+            ->and(collect($stats['top_points'])->pluck('user.id'))->not->toContain($inactive->id);
     });
 });
 
@@ -391,7 +394,7 @@ describe('statistics', function () {
             'month' => '2026-12',
             'top_points' => [],
             'top_tries' => [],
-            'last_month_winners' => [],
+            'last_month' => [],
             'best_streaks' => [],
             'most_first' => [],
             'my' => ['answered' => 0, 'correct' => 0, 'percent' => 0, 'streak' => 0, 'best_streak' => 0, 'first_count' => 0],
@@ -410,21 +413,21 @@ describe('statistics', function () {
         $stats = quizStats($a);
         $rows = fn (string $list) => collect($stats[$list])->map(fn ($row) => [$row['place'], $row['user']['name'], $row['points'], $row['tries']])->all();
 
-        expect($rows('top_points'))->toBe([[1, 'Андрій', 3, 3], [1, 'Борис', 3, 3], [1, 'Віктор', 3, 1]])
+        expect($rows('top_points'))->toBe([[1, 'Андрій', 3, 3], [1, 'Борис', 3, 3], [1, 'Віктор', 3, 1], [4, 'Галина', 0, 3]])
             ->and($rows('top_tries'))->toBe([[1, 'Андрій', 3, 3], [1, 'Борис', 3, 3], [1, 'Галина', 0, 3], [4, 'Віктор', 3, 1]])
             ->and(array_keys($stats['top_points'][0]['user']))->toBe(['id', 'name', 'profile_image']);
     });
 
-    it('shows everyone with places 1-3 of last month', function () {
+    it('shows everyone who played last month', function () {
         $users = collect(['А', 'Б', 'В', 'Г', 'Д'])->map(fn (string $name) => quizMember(['name' => $name]));
         quizNow('2027-01-31 12:00');
         pastQuiz('2026-12-01', [$users[0]->id => 3, $users[1]->id => 1, $users[2]->id => 1, $users[3]->id => 1]);
         pastQuiz('2026-12-02', [$users[0]->id => 1, $users[1]->id => 1, $users[2]->id => 0, $users[4]->id => 0]);
         pastQuiz('2027-01-01', [$users[4]->id => 3]);
 
-        $winners = collect(quizStats($users[0])['last_month_winners'])->map(fn ($row) => [$row['place'], $row['user']['name']])->all();
+        $rows = collect(quizStats($users[0])['last_month'])->map(fn ($row) => [$row['place'], $row['user']['name']])->all();
 
-        expect($winners)->toBe([[1, 'А'], [2, 'Б'], [3, 'В'], [3, 'Г']]);
+        expect($rows)->toBe([[1, 'А'], [2, 'Б'], [3, 'В'], [3, 'Г'], [5, 'Д']]);
     });
 
     it('shows all-time records of active members only', function () {
@@ -440,6 +443,24 @@ describe('statistics', function () {
             ->toBe([[1, 'А', 2], [1, 'Б', 2]])
             ->and(collect($stats['most_first'])->map(fn ($row) => [$row['place'], $row['user']['name'], $row['count']])->all())
             ->toBe([[1, 'Б', 1]]);
+    });
+
+    it('recounts places in the records after a deactivation and after a new answer', function () {
+        collect(range(1, 3))->each(fn () => quizCar());
+        [$leader, $second, $newcomer] = [quizMember(), quizMember(), quizMember()];
+        pastQuiz('2026-12-24', [$leader->id => 3, $second->id => 0]);
+        pastQuiz('2026-12-25', [$leader->id => 0]);
+        $rows = fn () => collect(quizStats($second)['best_streaks'])->map(fn ($row) => [$row['place'], $row['user']['id']])->all();
+
+        expect($rows())->toBe([[1, $leader->id], [2, $second->id]]);
+
+        $leader->setAsActive(false);
+        expect($rows())->toBe([[1, $second->id]]);
+
+        getQuiz($newcomer);
+        $quiz = CarQuiz::firstWhere('quiz_date', '2026-12-26');
+        answerQuiz($newcomer, $quiz->id, $quiz->owner_id)->assertOk();
+        expect(collect($rows())->pluck(1))->toHaveCount(2)->toContain($newcomer->id);
     });
 
     it('lists who guessed today without naming the owner of the car', function () {

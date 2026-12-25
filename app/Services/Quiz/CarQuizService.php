@@ -39,10 +39,10 @@ class CarQuizService
     }
 
     /**
-     * Today's quiz, created if missing: normally by quiz:create at day_starts_at, else by the first request.
+     * Today's quiz, created if missing. Only quiz:create calls it: opening the game never creates a quiz.
      * Null when there are not enough cars or owners.
      */
-    public function current(): ?CarQuiz
+    public function createToday(): ?CarQuiz
     {
         $date = $this->today();
 
@@ -121,7 +121,7 @@ class CarQuizService
                 return $quiz;
             });
         } catch (UniqueConstraintViolationException) {
-            // A parallel request has just created today's quiz.
+            // A parallel run has just created today's quiz.
             return $this->find($date);
         }
 

@@ -9,6 +9,7 @@ use App\Models\CarQuizAnswer;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -57,6 +58,12 @@ function quizCar(array $car = [], array $user = [], bool $photo = true): Car
 function quizMember(array $attributes = []): User
 {
     return User::factory()->create($attributes);
+}
+
+/** What the schedule does at the start of the quiz day. */
+function createQuiz(): void
+{
+    Artisan::call('quiz:create');
 }
 
 function getQuiz(User $user): array
@@ -112,6 +119,8 @@ describe('quiz of the day', function () {
     it('gives every member the same quiz', function () {
         collect(range(1, 5))->each(fn () => quizCar());
 
+        createQuiz();
+
         $first = getQuiz(quizMember())['quiz'];
         $second = getQuiz(quizMember())['quiz'];
 
@@ -132,21 +141,25 @@ describe('quiz of the day', function () {
         $user = quizMember();
 
         quizNow('2027-01-01 11:59');
+        createQuiz();
         expect(getQuiz($user)['quiz']['date'])->toBe('2026-12-31')
             ->and(quizStats($user)['month'])->toBe('2026-12');
 
         quizNow('2027-01-01 12:00');
+        expect(getQuiz($user)['quiz'])->toBeNull();
+        createQuiz();
         expect(getQuiz($user)['quiz']['date'])->toBe('2027-01-01')
             ->and(quizStats($user)['month'])->toBe('2027-01');
     });
 
-    it('reads the ready quiz when a parallel request has created it first', function () {
+    it('keeps one quiz when a parallel run has created it first', function () {
         collect(range(1, 3))->each(fn () => quizCar());
         // Cars are read after the check for a ready quiz and before the insert.
         Car::retrieved(function () {
             DB::table('car_quizzes')->insertOrIgnore(['quiz_date' => '2026-12-26', 'option_user_ids' => '[]']);
         });
 
+        createQuiz();
         $quiz = getQuiz(quizMember())['quiz'];
 
         expect(CarQuiz::count())->toBe(1)
@@ -162,7 +175,7 @@ describe('quiz of the day', function () {
         $lost = quizCar();
         unlink($lost->getFirstMedia('photo_collection')->getPath());
 
-        getQuiz(quizMember());
+        createQuiz();
 
         expect(CarQuiz::sole()->car_id)->toBe($good->id);
     });
@@ -173,16 +186,15 @@ describe('quiz of the day', function () {
         quizCar(photo: false);
         CarQuiz::create(['quiz_date' => '2026-12-12', 'car_id' => $recent->id, 'option_user_ids' => []]);
         CarQuiz::create(['quiz_date' => '2026-12-11', 'car_id' => $old->id, 'option_user_ids' => []]);
-        $user = quizMember();
 
-        getQuiz($user);
+        createQuiz();
         expect(CarQuiz::firstWhere('quiz_date', '2026-12-26')->car_id)->toBe($old->id);
 
         $old->update(['active' => 0]);
         quizCar(photo: false);
         CarQuiz::where('quiz_date', '2026-12-12')->update(['quiz_date' => '2026-12-25']);
         quizNow('2026-12-27 12:00');
-        getQuiz($user);
+        createQuiz();
         expect(CarQuiz::firstWhere('quiz_date', '2026-12-27')->car_id)->toBe($recent->id);
     });
 
@@ -193,6 +205,7 @@ describe('quiz of the day', function () {
         quizCar(user: ['name' => 'Іван'], photo: false);
         $other = quizCar(['gene_id' => quizGene('MK1')->id], ['name' => 'Марія'], photo: false);
 
+        createQuiz();
         $names = collect(getQuiz(quizMember())['quiz']['options'])->pluck('name')->sort()->values()->all();
 
         expect($names)->toBe(collect(['Олег', 'Іван', 'Марія'])->sort()->values()->all())
@@ -201,6 +214,7 @@ describe('quiz of the day', function () {
         // With enough owners of the same generation the other one is not needed.
         quizCar(user: ['name' => 'Петро'], photo: false);
         CarQuiz::query()->delete();
+        createQuiz();
         $names = collect(getQuiz(quizMember())['quiz']['options'])->pluck('name');
         expect($names)->toContain('Петро', $same->user->name)->not->toContain('Марія');
     });
@@ -208,6 +222,7 @@ describe('quiz of the day', function () {
     it('has no quiz with fewer than three owners', function () {
         quizCar();
         quizCar();
+        createQuiz();
         $user = quizMember();
 
         expect(getQuiz($user))->toBe([
@@ -219,9 +234,9 @@ describe('quiz of the day', function () {
 
     it('does not reveal the owner before the answer', function () {
         collect(range(1, 3))->each(fn () => quizCar());
-        $user = quizMember();
+        createQuiz();
 
-        $data = getQuiz($user);
+        $data = getQuiz(quizMember());
         $quiz = CarQuiz::sole();
         $original = $quiz->car->getFirstMedia('photo_collection');
 
@@ -235,17 +250,16 @@ describe('quiz of the day', function () {
 
     it('removes photo copies older than 30 days and keeps the quizzes', function () {
         collect(range(1, 3))->each(fn () => quizCar());
-        $user = quizMember();
         $paths = [];
 
         foreach (['2026-11-25', '2026-11-26'] as $date) {
             quizNow("$date 12:00");
-            getQuiz($user);
+            createQuiz();
             $paths[$date] = CarQuiz::firstWhere('quiz_date', $date)->getFirstMedia('photo_quiz')->getPath();
         }
 
         quizNow('2026-12-26 12:00');
-        getQuiz($user);
+        createQuiz();
 
         expect(is_file($paths['2026-11-25']))->toBeFalse()
             ->and(is_file($paths['2026-11-26']))->toBeTrue()
@@ -276,6 +290,18 @@ describe('quiz:create', function () {
         expect(getQuiz(quizMember())['quiz']['id'])->toBe(CarQuiz::sole()->id);
     });
 
+    it('is the only way to create a quiz: opening the game does not', function () {
+        collect(range(1, 3))->each(fn () => quizCar());
+        $user = quizMember();
+
+        expect(getQuiz($user)['quiz'])->toBeNull();
+        quizStats($user);
+        expect(CarQuiz::count())->toBe(0);
+
+        createQuiz();
+        expect(getQuiz($user)['quiz']['id'])->toBe(CarQuiz::sole()->id);
+    });
+
     it('fails when there is nothing to pick', function () {
         $this->artisan('quiz:create')->assertFailed();
 
@@ -286,7 +312,7 @@ describe('quiz:create', function () {
 describe('answer', function () {
     beforeEach(function () {
         collect(range(1, 3))->each(fn () => quizCar());
-        getQuiz(quizMember());
+        createQuiz();
         $this->quiz = CarQuiz::sole();
     });
 
@@ -494,7 +520,7 @@ describe('statistics', function () {
         $leader->setAsActive(false);
         expect($rows())->toBe([[1, $second->id]]);
 
-        getQuiz($newcomer);
+        createQuiz();
         $quiz = CarQuiz::firstWhere('quiz_date', '2026-12-26');
         answerQuiz($newcomer, $quiz->id, $quiz->owner_id)->assertOk();
         expect(collect($rows())->pluck(1))->toHaveCount(2)->toContain($newcomer->id);
@@ -503,7 +529,7 @@ describe('statistics', function () {
     it('lists who guessed today without naming the owner of the car', function () {
         collect(range(1, 3))->each(fn () => quizCar());
         [$user, $first, $second, $wrong] = [quizMember(), quizMember(), quizMember(), quizMember()];
-        getQuiz($user);
+        createQuiz();
         $quiz = CarQuiz::sole();
         answerQuiz($wrong, $quiz->id, wrongOption($quiz));
         answerQuiz($first, $quiz->id, $quiz->owner_id);

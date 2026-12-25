@@ -14,7 +14,7 @@ class CreateCarQuiz extends Command
 
     public function handle(CarQuizService $quizzes): int
     {
-        $quiz = $quizzes->current();
+        $quiz = $quizzes->createToday();
 
         if (! $quiz) {
             $message = 'Загадку «Чия це TT?» не створено: немає авто з файлом фото або трьох власників з різними іменами.';

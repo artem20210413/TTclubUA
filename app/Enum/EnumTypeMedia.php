@@ -13,5 +13,6 @@ enum EnumTypeMedia: string
     case PHOTO_EVENT_TYPE = 'photo_event_type';
     case PHOTO_PARTNER = 'photo_partner';
     case PHOTO_PARTNER_PROMOTION = 'photo_partner_promotion';
+    case PHOTO_QUIZ = 'photo_quiz';
 
 }

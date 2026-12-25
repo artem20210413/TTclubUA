@@ -8,6 +8,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\Car\CarController;
 use App\Http\Controllers\Car\MentionController;
+use App\Http\Controllers\CarQuizController;
 use App\Http\Controllers\CityController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\ExternalCarsController;
@@ -114,6 +115,12 @@ Route::group(['prefix' => 'mention', 'middleware' => ['auth:sanctum']], static f
     Route::get('/user/{user}/received', [MentionController::class, 'getReceivedMentions']);
     Route::get('/locations', [MentionController::class, 'getLocations']);
 
+});
+
+Route::group(['prefix' => 'car-quiz', 'middleware' => ['auth:sanctum']], static function () {
+    Route::get('/', [CarQuizController::class, 'show']);
+    Route::get('/stats', [CarQuizController::class, 'stats']);
+    Route::post('/{quiz}/answer', [CarQuizController::class, 'answer']);
 });
 
 Route::post('suggestions/send', [SuggestionsController::class, 'send'])->middleware(['auth:sanctum']);

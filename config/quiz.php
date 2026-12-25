@@ -14,7 +14,7 @@ return [
     |
     */
 
-    'day_starts_at' => '09:00',
+    'day_starts_at' => '12:00',
     'points_first' => 3,
     'points_correct' => 1,
     'repeat_days' => 14,

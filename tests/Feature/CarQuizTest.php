@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     Storage::fake('public');
+    // A fixed time, so that changing it in config/quiz.php does not break the tests.
+    config(['quiz.day_starts_at' => '12:00']);
     quizNow('2026-12-26 12:00');
 });
 
@@ -115,7 +117,7 @@ describe('quiz of the day', function () {
 
         expect($second)->toBe($first)
             ->and($first['date'])->toBe('2026-12-26')
-            ->and($first['closes_at'])->toBe('2026-12-27T09:00:00+02:00')
+            ->and($first['closes_at'])->toBe('2026-12-27T12:00:00+02:00')
             ->and($first['state'])->toBe('new')
             ->and($first['points_first'])->toBe(3)
             ->and($first['points_correct'])->toBe(1)
@@ -123,17 +125,17 @@ describe('quiz of the day', function () {
             ->and(CarQuiz::count())->toBe(1);
     });
 
-    it('changes at 09:00 Kyiv time, also between months and in another server zone', function () {
+    it('changes at 12:00 Kyiv time, also between months and in another server zone', function () {
         config(['app.timezone' => 'UTC']);
         date_default_timezone_set('UTC');
         collect(range(1, 5))->each(fn () => quizCar());
         $user = quizMember();
 
-        quizNow('2027-01-01 08:59');
+        quizNow('2027-01-01 11:59');
         expect(getQuiz($user)['quiz']['date'])->toBe('2026-12-31')
             ->and(quizStats($user)['month'])->toBe('2026-12');
 
-        quizNow('2027-01-01 09:00');
+        quizNow('2027-01-01 12:00');
         expect(getQuiz($user)['quiz']['date'])->toBe('2027-01-01')
             ->and(quizStats($user)['month'])->toBe('2027-01');
     });
@@ -253,17 +255,20 @@ describe('quiz of the day', function () {
 });
 
 describe('quiz:create', function () {
-    it('runs every day at 09:00 Kyiv time', function () {
+    it('runs every day when the quiz day starts, Kyiv time', function () {
         $event = collect(app(Schedule::class)->events())
             ->sole(fn ($event) => str_contains($event->command ?? '', 'quiz:create'));
 
-        expect($event->expression)->toBe('0 9 * * *')
+        // The schedule is built at boot, so it has the real value from the config file.
+        [$hour, $minute] = explode(':', (require config_path('quiz.php'))['day_starts_at']);
+
+        expect($event->expression)->toBe((int) $minute.' '.(int) $hour.' * * *')
             ->and($event->timezone)->toBe('Europe/Kyiv');
     });
 
     it('creates the quiz once and members get the same one', function () {
         collect(range(1, 3))->each(fn () => quizCar());
-        quizNow('2026-12-26 09:00');
+        quizNow('2026-12-26 12:00');
 
         $this->artisan('quiz:create')->expectsOutputToContain('Загадку на 26.12.2026 створено')->assertSuccessful();
         $this->artisan('quiz:create')->expectsOutputToContain('Загадка на 26.12.2026 вже є')->assertSuccessful();
@@ -335,7 +340,7 @@ describe('answer', function () {
 
         expect(answerQuiz($user, $this->quiz->id, $this->quiz->owner_id)->assertOk()->json('data.quiz.result'))->toBe($saved);
 
-        quizNow('2026-12-27 09:00');
+        quizNow('2026-12-27 12:00');
         expect(answerQuiz($user, $this->quiz->id, $this->quiz->owner_id)->assertOk()->json('data.quiz.result'))->toBe($saved)
             ->and(CarQuizAnswer::count())->toBe(1);
     });
@@ -349,7 +354,7 @@ describe('answer', function () {
         $this->postJson("/api/car-quiz/{$this->quiz->id}/answer")->assertStatus(422)->assertJsonValidationErrors('user_id');
         answerQuiz($user, 999999, $user->id)->assertNotFound();
 
-        quizNow('2026-12-27 09:00');
+        quizNow('2026-12-27 12:00');
         answerQuiz($user, $this->quiz->id, $this->quiz->owner_id)
             ->assertStatus(409)
             ->assertJsonPath('message', 'Ця загадка вже закрита');

@@ -10,22 +10,15 @@ use App\Models\Color;
 use App\Models\Mention;
 use App\Models\User;
 use App\Services\Image\ImageWebpService;
+use App\Services\Mention\MentionRatingService;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Intervention\Image\Image;
 
 class MentionEloquent
 {
-    /**
-     * Різні авто для топу мисливців: id авто + власник на момент фа-фа (те саме авто з новим власником — інше авто).
-     * У видаленого авто car_id = null, тому його id беремо зі знімка.
-     */
-    private const UNIQUE_CARS_SQL = "COUNT(DISTINCT CONCAT(COALESCE(car_id, JSON_UNQUOTE(JSON_EXTRACT(car_snapshot, '$.id'))), '-', COALESCE(caught_user_id, 0)))";
-
     public static function create(Car $car, User $owner, ?string $description, ?UploadedFile $file): Mention
     {
 
@@ -166,69 +159,22 @@ class MentionEloquent
     }
 
     /**
-     * Фа-фа, які враховуються в топах: усі, крім надісланих власному авто.
+     * Мисливці на перших $limit місцях; правила — у MentionRatingService.
      */
-    private static function ratedMentions(Carbon $periodStart, Carbon $periodEnd): Builder
-    {
-        return Mention::query()
-            ->whereBetween('created_at', [$periodStart, $periodEnd])
-            ->where(fn (Builder $query) => $query
-                ->whereNull('caught_user_id')
-                ->orWhereColumn('caught_user_id', '!=', 'owner_id'));
-    }
-
-    /**
-     * Фа-фа для топу авто: авто не видалене, і фа-фа отримане за його нинішнього власника.
-     */
-    private static function ratedCarMentions(Carbon $periodStart, Carbon $periodEnd): Builder
-    {
-        return self::ratedMentions($periodStart, $periodEnd)
-            ->whereHas('car', fn (Builder $query) => $query
-                ->whereNull('mentions.caught_user_id')
-                ->orWhereColumn('mentions.caught_user_id', 'cars.user_id'));
-    }
-
     public static function getTopHunters(Carbon $startOfMonth, Carbon $periodEnd, int $limit = 3): Collection
     {
-        // 1. Отримуємо унікальні значення кількості УНІКАЛЬНИХ авто для ТОП-3 місць
-        $topCounts = self::ratedMentions($startOfMonth, $periodEnd)
-            ->select(DB::raw(self::UNIQUE_CARS_SQL.' as unique_cars_count'))
-            ->groupBy('owner_id')
-            ->orderByDesc('unique_cars_count')
-            ->distinct()
-            ->limit($limit)
-            ->pluck('unique_cars_count');
+        $rows = app(MentionRatingService::class)->hunters($startOfMonth, $periodEnd)->where('place', '<=', $limit);
+        $users = User::query()->findMany($rows->pluck('user_id'))->keyBy('id');
 
-        if ($topCounts->isEmpty()) {
-            return new Collection();
-        }
+        return new Collection($rows->filter(fn (object $row) => $users->has($row->user_id))->map(function (object $row) use ($users) {
+            $user = $users[$row->user_id];
+            $user->unique_cars_count = $row->unique_cars;
+            $user->total_mentions_count = $row->total;
 
-
-        $placeholders = implode(',', array_fill(0, count($topCounts), '?'));
-
-        // 2. Витягуємо мисливців, рахуючи ОБИДВА показника
-        return self::ratedMentions($startOfMonth, $periodEnd)
-            ->select(
-                'owner_id',
-                DB::raw(self::UNIQUE_CARS_SQL.' as unique_cars_count'), // Унікальні
-                DB::raw('COUNT(*) as total_mentions_count')             // Усі підряд
-            )
-            ->groupBy('owner_id')
-            ->havingRaw(self::UNIQUE_CARS_SQL." IN ($placeholders)", $topCounts->toArray())
-            ->orderByDesc('unique_cars_count')
-            ->with('owner')
-            ->get()
-            ->map(function ($stat) {
-                $user = $stat->owner;
-                if ($user) {
-                    // Додаємо обидва показника в об'єкт юзера
-                    $user->unique_cars_count = (int)$stat->unique_cars_count;
-                    $user->total_mentions_count = (int)$stat->total_mentions_count;
-                }
-                return $user;
-            })
-            ->filter();
+            return $user;
+        })->values()->all());
     }
+
 //    /**
 //     * @param $startOfMonth
 //     * @return mixed
@@ -256,43 +202,22 @@ class MentionEloquent
 //        return $user;
 //    }
 
+    /**
+     * Авто на перших $limit місцях; правила — у MentionRatingService.
+     */
     public static function getTopCars(Carbon $startOfMonth, Carbon $periodEnd, int $limit = 3): Collection
     {
-        // 1. Отримуємо унікальні значення кількості згадок для ТОП-3 балів
-        $topCounts = self::ratedCarMentions($startOfMonth, $periodEnd)
-            ->select(DB::raw('count(*) as mentions_count'))
-            ->groupBy('car_id')
-            ->orderByDesc('mentions_count')
-            ->distinct()
-            ->limit($limit)
-            ->pluck('mentions_count');
+        $rows = app(MentionRatingService::class)->cars($startOfMonth, $periodEnd)->where('place', '<=', $limit);
+        $cars = Car::query()->with('user')->findMany($rows->pluck('car_id'))->keyBy('id');
 
-        if ($topCounts->isEmpty()) {
-            return new Collection();
-        }
+        return new Collection($rows->filter(fn (object $row) => $cars->has($row->car_id))->map(function (object $row) use ($cars) {
+            $car = $cars[$row->car_id];
+            $car->mentions_count = $row->count;
 
-        // 2. Витягуємо всі машини, які набрали таку кількість балів
-        // Оскільки ми використовуємо агрегатор count(*), нам потрібно
-        // порівняти результат через havingRaw
-        $placeholders = implode(',', array_fill(0, count($topCounts), '?'));
-
-        return self::ratedCarMentions($startOfMonth, $periodEnd)
-            ->select('car_id', DB::raw('count(*) as mentions_count'))
-            ->groupBy('car_id')
-            ->havingRaw("count(*) IN ($placeholders)", $topCounts->toArray())
-            ->orderByDesc('mentions_count')
-            ->with(['car.user'])
-            ->get()
-            ->map(function ($stat) {
-                $car = $stat->car;
-                if ($car) {
-                    // Додаємо кількість згадок як динамічну властивість моделі Car
-                    $car->mentions_count = $stat->mentions_count;
-                }
-                return $car;
-            })
-            ->filter();
+            return $car;
+        })->values()->all());
     }
+
 //    /**
 //     * ТОП-3 найпомітніших автомобілів за період
 //     * @param $startOfMonth

@@ -3,39 +3,11 @@
 use App\Eloquent\MentionEloquent;
 use App\Jobs\GenerateAndSendStatsJob;
 use App\Models\Car;
-use App\Models\CarGene;
-use App\Models\CarModel;
 use App\Models\Mention;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Telegram\Bot\Api;
-
-function topCar(?User $owner = null): Car
-{
-    static $number = 1000;
-    $number++;
-
-    return Car::query()->forceCreate([
-        'user_id' => ($owner ?? User::factory()->create())->id,
-        'gene_id' => (CarGene::query()->first() ?? CarGene::query()->forceCreate(['name' => 'MK2']))->id,
-        'model_id' => (CarModel::query()->first() ?? CarModel::query()->forceCreate(['name' => 'TTS']))->id,
-        'license_plate' => "AA{$number}AA",
-        'vin_code' => "VIN$number",
-    ]);
-}
-
-/** Records are made without events: a push is not needed here. */
-function faFa(User $hunter, Car $car, string $at = '2026-11-10 12:00:00'): Mention
-{
-    return Mention::withoutEvents(fn () => Mention::query()->forceCreate([
-        'owner_id' => $hunter->id,
-        'caught_user_id' => $car->user_id,
-        'car_id' => $car->id,
-        'car_snapshot' => $car->toArray(),
-        'created_at' => $at,
-    ]));
-}
 
 /** @return array<int, array{int, int}> user id => [different cars, all fa-fa] */
 function topHunters(): array
@@ -65,6 +37,19 @@ it('does not count fa-fa to the own car in both tops, but keeps it in the totals
         ->and(topCars())->toBe([$car->id => 1])
         ->and(MentionEloquent::getTotalMentions(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30')))->toBe(3)
         ->and(Mention::count())->toBe(3);
+});
+
+it('leaves members who left the club out of both tops', function () {
+    [$hunter, $left] = User::factory()->count(2)->create();
+    [$car, $carOfLeft] = [topCar(), topCar($left)];
+    faFa($left, $car);
+    faFa($left, $carOfLeft);
+    faFa($hunter, $carOfLeft);
+    faFa($hunter, $car);
+    $left->setAsActive(false);
+
+    expect(topHunters())->toBe([$hunter->id => [2, 2]])
+        ->and(topCars())->toBe([$car->id => 2]);
 });
 
 it('counts a mention without a caught member', function () {

@@ -1,5 +1,11 @@
 <?php
 
+use App\Models\Car;
+use App\Models\CarGene;
+use App\Models\CarModel;
+use App\Models\Mention;
+use App\Models\User;
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -41,7 +47,28 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function topCar(?User $owner = null): Car
 {
-    // ..
+    static $number = 1000;
+    $number++;
+
+    return Car::query()->forceCreate([
+        'user_id' => ($owner ?? User::factory()->create())->id,
+        'gene_id' => (CarGene::query()->first() ?? CarGene::query()->forceCreate(['name' => 'MK2']))->id,
+        'model_id' => (CarModel::query()->first() ?? CarModel::query()->forceCreate(['name' => 'TTS']))->id,
+        'license_plate' => "AA{$number}AA",
+        'vin_code' => "VIN$number",
+    ]);
+}
+
+/** Records are made without events: a push is not needed here. */
+function faFa(User $hunter, Car $car, string $at = '2026-11-10 12:00:00'): Mention
+{
+    return Mention::withoutEvents(fn () => Mention::query()->forceCreate([
+        'owner_id' => $hunter->id,
+        'caught_user_id' => $car->user_id,
+        'car_id' => $car->id,
+        'car_snapshot' => $car->toArray(),
+        'created_at' => $at,
+    ]));
 }

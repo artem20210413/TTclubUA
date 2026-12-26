@@ -8,6 +8,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\Car\CarController;
 use App\Http\Controllers\Car\MentionController;
+use App\Http\Controllers\Car\MentionRatingController;
 use App\Http\Controllers\CarQuizController;
 use App\Http\Controllers\CityController;
 use App\Http\Controllers\EventController;
@@ -114,6 +115,9 @@ Route::group(['prefix' => 'mention', 'middleware' => ['auth:sanctum']], static f
     Route::get('/user/{user}/received/count', [MentionController::class, 'getReceivedMentionsCount']);
     Route::get('/user/{user}/received', [MentionController::class, 'getReceivedMentions']);
     Route::get('/locations', [MentionController::class, 'getLocations']);
+    Route::get('/stats', [MentionRatingController::class, 'summary']);
+    Route::get('/stats/hunters', [MentionRatingController::class, 'hunters']);
+    Route::get('/stats/cars', [MentionRatingController::class, 'cars']);
 
 });
 

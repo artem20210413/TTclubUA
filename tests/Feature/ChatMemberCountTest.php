@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use App\Services\Telegram\Dto\TelegramWebhookDto;
 use App\Services\Telegram\TelegramActionPublicHandler;
 use Telegram\Bot\Api;
@@ -75,4 +76,19 @@ test('the notification is still sent when Telegram does not return the count', f
     (new TelegramActionPublicHandler(leftUpdate('member', 'left')))->handler();
 
     expect($this->sent['log-chat'])->toContain('Ruslan')->not->toContain('👥');
+});
+
+test('the account is deactivated before the notification goes to Telegram', function () {
+    $user = User::factory()->create(['telegram_id' => 777, 'active' => true]);
+    $activeDuringRequest = null;
+    $this->api->shouldReceive('getChatMemberCount')->once()->andReturnUsing(function () use ($user, &$activeDuringRequest) {
+        $activeDuringRequest = (bool) $user->fresh()->active;
+
+        return 214;
+    });
+
+    (new TelegramActionPublicHandler(leftUpdate('member', 'left')))->handler();
+
+    expect($activeDuringRequest)->toBeFalse()
+        ->and($this->sent)->toHaveKey('log-chat');
 });

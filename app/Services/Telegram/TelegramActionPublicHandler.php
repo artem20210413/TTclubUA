@@ -102,38 +102,50 @@ class TelegramActionPublicHandler
         }
     }
 
-    private function handleUserLeft()
+    private function handleUserLeft(): void
     {
+        // Спершу акаунт, потім сповіщення: повільна відповідь Telegram не має затримувати вимкнення.
+        try {
+            $this->deactivateLeftUser();
+        } catch (\Throwable $exception) {
+            Log::error('Помилка деактивації користувача, що покинув чат: '.$exception->getMessage(), [
+                'exception' => $exception,
+                'chat_id' => $this->telegramWebhookDto->getSmartChat()?->getId(),
+            ]);
+        }
+
         try {
             // Відправка у чаи логов
             Notification::send(
                 TelegramRecipients::routes(EnumTelegramEvents::CHANGE_USER->getIds()),
                 new ChatMemberLeftNotification($this->telegramWebhookDto)
             );
-
-            $member = $this->telegramWebhookDto->getChatMember()->getNewChatMember()->getUser();
-
-            // Шукаємо за telegram_id
-            $user = UserEloquent::searchUser($member);
-
-            // Фолбек: шукаємо за ніком у ТГ, якщо за telegram_id не знайшли
-            if (! $user && $member?->getUsername()) {
-                $user = User::query()->where('telegram_nickname', $member->getUsername())->first();
-            }
-
-            if ($user) {
-                $user->setAsActive(false);
-            } else {
-                Log::warning('Користувач, що покинув чат, не знайдений у БД — деактивацію пропущено', [
-                    'telegram_id' => $member?->getId(),
-                    'telegram_nickname' => $member?->getUsername(),
-                    'chat_id' => $this->telegramWebhookDto->getSmartChat()?->getId(),
-                ]);
-            }
-
         } catch (\Throwable $exception) {
             Log::error('Помилка логування зміни статусу користувача: '.$exception->getMessage(), [
                 'exception' => $exception,
+                'chat_id' => $this->telegramWebhookDto->getSmartChat()?->getId(),
+            ]);
+        }
+    }
+
+    private function deactivateLeftUser(): void
+    {
+        $member = $this->telegramWebhookDto->getChatMember()->getNewChatMember()->getUser();
+
+        // Шукаємо за telegram_id
+        $user = UserEloquent::searchUser($member);
+
+        // Фолбек: шукаємо за ніком у ТГ, якщо за telegram_id не знайшли
+        if (! $user && $member?->getUsername()) {
+            $user = User::query()->where('telegram_nickname', $member->getUsername())->first();
+        }
+
+        if ($user) {
+            $user->setAsActive(false);
+        } else {
+            Log::warning('Користувач, що покинув чат, не знайдений у БД — деактивацію пропущено', [
+                'telegram_id' => $member?->getId(),
+                'telegram_nickname' => $member?->getUsername(),
                 'chat_id' => $this->telegramWebhookDto->getSmartChat()?->getId(),
             ]);
         }

@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Notifications\Channels\TelegramChannel;
 use App\Notifications\Support\TelegramMessagePayload;
+use App\Services\Telegram\ChatMemberCountLine;
 use App\Services\Telegram\Dto\ChatMember\EnumTelegramChatMemberStatus;
 use App\Services\Telegram\Dto\TelegramWebhookDto;
 use App\Services\Telegram\TelegramBotHelpers;
@@ -34,6 +35,11 @@ class ChatMemberLeftNotification extends Notification
             '{whom}' => $whom,
             '{where}' => $where,
         ], 'generationTextNewUserLog');
+
+        // Бан того, хто вже вийшов із чату, кількість не змінює.
+        $oldStatus = $this->telegramWebhookDto->getChatMember()->getOldChatMember()?->getStatus();
+        $wasInChat = ! in_array($oldStatus, [EnumTelegramChatMemberStatus::LEFT, EnumTelegramChatMemberStatus::KICKED], true);
+        $text .= app(ChatMemberCountLine::class)->render($this->telegramWebhookDto->getSmartChat()->getId(), $wasInChat ? -1 : 0);
 
         return new TelegramMessagePayload(text: $text);
     }

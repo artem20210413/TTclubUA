@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Notifications\Channels\TelegramChannel;
 use App\Notifications\Support\TelegramMessagePayload;
+use App\Services\Telegram\ChatMemberCountLine;
 use App\Services\Telegram\Dto\TelegramWebhookDto;
 use App\Services\Telegram\TelegramBotHelpers;
 use Illuminate\Notifications\Notification;
@@ -31,6 +32,8 @@ class NewChatMemberLogNotification extends Notification
             '{whom}' => implode(', ', $whom),
             '{where}' => $where,
         ], 'generationTextNewUserLog');
+
+        $text .= app(ChatMemberCountLine::class)->render($this->telegramWebhookDto->getSmartChat()->getId(), count($whom));
 
         return new TelegramMessagePayload(text: $text);
     }

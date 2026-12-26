@@ -37,15 +37,17 @@ class CarQuizResource extends JsonResource
     }
 
     /**
-     * @return array<int, array{id: int, name: string}>
+     * All options have the same fields, so nothing points to the owner before the answer.
+     *
+     * @return array<int, CarQuizUserResource>
      */
     private function options(): array
     {
-        $names = User::query()->whereKey($this->option_user_ids)->pluck('name', 'id');
+        $users = User::query()->with('media')->findMany($this->option_user_ids)->keyBy('id');
 
         return collect($this->option_user_ids)
-            ->filter(fn (int $id) => $names->has($id))
-            ->map(fn (int $id) => ['id' => $id, 'name' => $names[$id]])
+            ->filter(fn (int $id) => $users->has($id))
+            ->map(fn (int $id) => new CarQuizUserResource($users[$id]))
             ->values()
             ->all();
     }

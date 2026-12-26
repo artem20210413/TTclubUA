@@ -3,6 +3,7 @@
 //
 use App\Services\Digest\DigestMessageQuery;
 use App\Services\Monobank\MonobankService;
+use App\Services\Quiz\CarQuizService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -27,6 +28,9 @@ app(Schedule::class)->call(fn () => (new MonobankService)->checkWebhook())->dail
 app(Schedule::class)->command('tg:send-daily-digest')->dailyAt(DigestMessageQuery::SEND_AT);
 app(Schedule::class)->command('clear:telegram-messages 365')->dailyAt('03:20');
 app(Schedule::class)->command('tg:unpin-expired-messages')->everyFiveMinutes();
+
+// Якщо команда не спрацює, загадку створить перший запит дня; про невдачу команда пише в чат системних помилок.
+app(Schedule::class)->command('quiz:create')->dailyAt(config('quiz.day_starts_at'))->timezone(CarQuizService::TIMEZONE);
 
 app(Schedule::class)->command('tg:sending-list-of-birthdays 0')->dailyAt('09:00');
 app(Schedule::class)->command('tg:send-stats-mention')->monthlyOn(1, '10:00');

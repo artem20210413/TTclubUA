@@ -18,7 +18,7 @@ function actingBannerUser(?string $role = null): User
     return $user;
 }
 
-it('seeds all six home banners as active in the migration', function () {
+it('seeds the home banners in the migrations: the quiz is hidden from members, the rest are active', function () {
     actingBannerUser();
 
     $this->getJson('/api/home-banners')
@@ -26,6 +26,7 @@ it('seeds all six home banners as active in the migration', function () {
         ->assertExactJson([
             'message' => null,
             'data' => [
+                'quiz' => 'hidden',
                 'merch' => 'active',
                 'partners' => 'active',
                 'costs' => 'active',
@@ -67,6 +68,15 @@ it('opens inactive and admin_only banners but keeps hidden ones hidden for conte
         ->assertJsonPath('data.bazaar', 'hidden');
 })->with(['admin', 'head-copywriter', 'copywriter']);
 
+it('opens the quiz for an admin and puts it first after the migration', function () {
+    actingBannerUser('admin');
+
+    $banners = $this->getJson('/api/home-banners')->assertOk()->json('data');
+
+    expect(array_key_first($banners))->toBe('quiz')
+        ->and($banners['quiz'])->toBe('active');
+});
+
 it('does not treat other roles as content managers', function () {
     setBannerStatuses();
     actingBannerUser('TTowner');
@@ -91,34 +101,34 @@ describe('order of home screen blocks', function () {
     it('returns keys in the current screen order after the migration', function () {
         actingBannerUser();
 
-        expect(bannerKeys($this))->toBe(['merch', 'partners', 'costs', 'world_map', 'draws', 'bazaar']);
+        expect(bannerKeys($this))->toBe(['quiz', 'merch', 'partners', 'costs', 'world_map', 'draws', 'bazaar']);
     });
 
     it('moves a block when its position changes in the database', function () {
         HomeBanner::where('key', 'bazaar')->update(['position' => 5]);
         actingBannerUser();
 
-        expect(bannerKeys($this))->toBe(['bazaar', 'merch', 'partners', 'costs', 'world_map', 'draws']);
+        expect(bannerKeys($this))->toBe(['bazaar', 'quiz', 'merch', 'partners', 'costs', 'world_map', 'draws']);
     });
 
     it('orders blocks with the same position by id', function () {
         HomeBanner::whereIn('key', ['merch', 'partners'])->update(['position' => 90]);
         actingBannerUser();
 
-        expect(bannerKeys($this))->toBe(['costs', 'world_map', 'draws', 'bazaar', 'merch', 'partners']);
+        expect(bannerKeys($this))->toBe(['quiz', 'costs', 'world_map', 'draws', 'bazaar', 'merch', 'partners']);
     });
 
     it('puts a block added without a position at the end', function () {
         HomeBanner::create(['key' => 'birthdays', 'status' => 'active']);
         actingBannerUser();
 
-        expect(bannerKeys($this))->toBe(['merch', 'partners', 'costs', 'world_map', 'draws', 'bazaar', 'birthdays']);
+        expect(bannerKeys($this))->toBe(['quiz', 'merch', 'partners', 'costs', 'world_map', 'draws', 'bazaar', 'birthdays']);
     });
 
     it('uses the same order for content managers and regular members', function () {
         setBannerStatuses();
         HomeBanner::where('key', 'draws')->update(['position' => 5]);
-        $expected = ['draws', 'merch', 'partners', 'costs', 'world_map', 'bazaar'];
+        $expected = ['draws', 'quiz', 'merch', 'partners', 'costs', 'world_map', 'bazaar'];
 
         actingBannerUser();
         expect(bannerKeys($this))->toBe($expected);

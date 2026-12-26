@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Services\Digest\Contracts\DigestSummarizer;
 use App\Services\Digest\GeminiDigestSummarizer;
+use App\Services\Telegram\TokenSafeHttpClient;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
@@ -18,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Api::class, fn () => new Api(config('services.telegram.token')));
+        // extend, а не singleton вище: SDK-провайдер реєструє свій Api і перекриває його.
+        $this->app->extend(Api::class, fn (Api $api) => $api->setHttpClientHandler(new TokenSafeHttpClient));
         $this->app->bind(DigestSummarizer::class, GeminiDigestSummarizer::class);
     }
 

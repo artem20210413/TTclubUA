@@ -20,6 +20,11 @@ use Intervention\Image\Image;
 
 class MentionEloquent
 {
+    /**
+     * Різні авто для топу мисливців: id авто + власник на момент фа-фа (те саме авто з новим власником — інше авто).
+     * У видаленого авто car_id = null, тому його id беремо зі знімка.
+     */
+    private const UNIQUE_CARS_SQL = "COUNT(DISTINCT CONCAT(COALESCE(car_id, JSON_UNQUOTE(JSON_EXTRACT(car_snapshot, '$.id'))), '-', COALESCE(caught_user_id, 0)))";
 
     public static function create(Car $car, User $owner, ?string $description, ?UploadedFile $file): Mention
     {
@@ -160,12 +165,34 @@ class MentionEloquent
         return $color;
     }
 
+    /**
+     * Фа-фа, які враховуються в топах: усі, крім надісланих власному авто.
+     */
+    private static function ratedMentions(Carbon $periodStart, Carbon $periodEnd): Builder
+    {
+        return Mention::query()
+            ->whereBetween('created_at', [$periodStart, $periodEnd])
+            ->where(fn (Builder $query) => $query
+                ->whereNull('caught_user_id')
+                ->orWhereColumn('caught_user_id', '!=', 'owner_id'));
+    }
+
+    /**
+     * Фа-фа для топу авто: авто не видалене, і фа-фа отримане за його нинішнього власника.
+     */
+    private static function ratedCarMentions(Carbon $periodStart, Carbon $periodEnd): Builder
+    {
+        return self::ratedMentions($periodStart, $periodEnd)
+            ->whereHas('car', fn (Builder $query) => $query
+                ->whereNull('mentions.caught_user_id')
+                ->orWhereColumn('mentions.caught_user_id', 'cars.user_id'));
+    }
+
     public static function getTopHunters(Carbon $startOfMonth, Carbon $periodEnd, int $limit = 3): Collection
     {
         // 1. Отримуємо унікальні значення кількості УНІКАЛЬНИХ авто для ТОП-3 місць
-        $topCounts = Mention::where('created_at', '>=', $startOfMonth)
-            ->where('created_at', '<=', $periodEnd)
-            ->select(DB::raw('COUNT(DISTINCT car_id) as unique_cars_count'))
+        $topCounts = self::ratedMentions($startOfMonth, $periodEnd)
+            ->select(DB::raw(self::UNIQUE_CARS_SQL.' as unique_cars_count'))
             ->groupBy('owner_id')
             ->orderByDesc('unique_cars_count')
             ->distinct()
@@ -180,15 +207,14 @@ class MentionEloquent
         $placeholders = implode(',', array_fill(0, count($topCounts), '?'));
 
         // 2. Витягуємо мисливців, рахуючи ОБИДВА показника
-        return Mention::where('created_at', '>=', $startOfMonth)
-            ->where('created_at', '<=', $periodEnd)
+        return self::ratedMentions($startOfMonth, $periodEnd)
             ->select(
                 'owner_id',
-                DB::raw('COUNT(DISTINCT car_id) as unique_cars_count'), // Унікальні
+                DB::raw(self::UNIQUE_CARS_SQL.' as unique_cars_count'), // Унікальні
                 DB::raw('COUNT(*) as total_mentions_count')             // Усі підряд
             )
             ->groupBy('owner_id')
-            ->havingRaw("COUNT(DISTINCT car_id) IN ($placeholders)", $topCounts->toArray())
+            ->havingRaw(self::UNIQUE_CARS_SQL." IN ($placeholders)", $topCounts->toArray())
             ->orderByDesc('unique_cars_count')
             ->with('owner')
             ->get()
@@ -233,8 +259,7 @@ class MentionEloquent
     public static function getTopCars(Carbon $startOfMonth, Carbon $periodEnd, int $limit = 3): Collection
     {
         // 1. Отримуємо унікальні значення кількості згадок для ТОП-3 балів
-        $topCounts = Mention::where('created_at', '>=', $startOfMonth)
-            ->where('created_at', '<=', $periodEnd)
+        $topCounts = self::ratedCarMentions($startOfMonth, $periodEnd)
             ->select(DB::raw('count(*) as mentions_count'))
             ->groupBy('car_id')
             ->orderByDesc('mentions_count')
@@ -251,8 +276,7 @@ class MentionEloquent
         // порівняти результат через havingRaw
         $placeholders = implode(',', array_fill(0, count($topCounts), '?'));
 
-        return Mention::where('created_at', '>=', $startOfMonth)
-            ->where('created_at', '<=', $periodEnd)
+        return self::ratedCarMentions($startOfMonth, $periodEnd)
             ->select('car_id', DB::raw('count(*) as mentions_count'))
             ->groupBy('car_id')
             ->havingRaw("count(*) IN ($placeholders)", $topCounts->toArray())

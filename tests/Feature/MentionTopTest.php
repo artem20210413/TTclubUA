@@ -1,12 +1,15 @@
 <?php
 
 use App\Eloquent\MentionEloquent;
+use App\Jobs\GenerateAndSendStatsJob;
 use App\Models\Car;
 use App\Models\CarGene;
 use App\Models\CarModel;
 use App\Models\Mention;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Queue;
+use Telegram\Bot\Api;
 
 function topCar(?User $owner = null): Car
 {
@@ -100,4 +103,35 @@ it('treats the same car with a new owner as another car', function () {
 
     expect(topHunters())->toBe([$hunter->id => [3, 5]])
         ->and(topCars())->toBe([$other->id => 2, $car->id => 1]);
+});
+
+it('tells the system errors chat when the monthly report fails, also on a TypeError', function () {
+    Queue::fake();
+    config(['telegram.chats.system_errors' => 'errors-chat']);
+    $api = Mockery::mock(Api::class);
+    app()->instance(Api::class, $api);
+    $api->shouldReceive('sendMessage')
+        ->once()
+        ->withArgs(fn (array $params) => $params['chat_id'] === 'errors-chat' && str_contains($params['text'], 'bad &lt;type&gt;'))
+        ->andReturn([]);
+    Mention::retrieved(fn () => throw new TypeError('bad <type>'));
+    $this->travelTo(Carbon::parse('2026-12-01 10:00:00'));
+    faFa(User::factory()->create(), topCar());
+
+    $this->artisan('tg:send-stats-mention')->assertSuccessful();
+
+    Queue::assertNotPushed(GenerateAndSendStatsJob::class);
+});
+
+it('queues the monthly report without alerts when all is well', function () {
+    Queue::fake();
+    $api = Mockery::mock(Api::class);
+    app()->instance(Api::class, $api);
+    $api->shouldNotReceive('sendMessage');
+    $this->travelTo(Carbon::parse('2026-12-01 10:00:00'));
+    faFa(User::factory()->create(), topCar());
+
+    $this->artisan('tg:send-stats-mention')->assertSuccessful();
+
+    Queue::assertPushed(GenerateAndSendStatsJob::class, 1);
 });

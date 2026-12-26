@@ -255,9 +255,42 @@ describe('quiz of the day', function () {
         expect($data['quiz'])->toHaveKeys(['id', 'date', 'closes_at', 'state', 'image_url', 'points_first', 'points_correct', 'options', 'result'])
             ->and(array_keys($data['quiz']))->toHaveCount(9)
             ->and($data['quiz']['result'])->toBeNull()
-            ->and(array_keys($data['quiz']['options'][0]))->toBe(['id', 'name'])
+            ->and(collect($data['quiz']['options'])->map(fn (array $option) => array_keys($option))->unique()->all())->toBe([['id', 'name', 'profile_image']])
             ->and($data['quiz']['image_url'])->not->toBe($original->getUrl())->not->toContain('photo_collection')
             ->and(file_get_contents($quiz->getFirstMedia('photo_quiz')->getPath()))->toBe(file_get_contents($original->getPath()));
+    });
+
+    it('gives the options with photos in the same order before and after the answer', function () {
+        collect(range(1, 3))->each(fn () => quizCar());
+        createQuiz();
+        $quiz = CarQuiz::sole();
+        $member = quizMember();
+        [$first, $withPhoto] = $quiz->option_user_ids;
+        $photo = User::find($withPhoto)->addMediaFromString('avatar')
+            ->usingFileName('profile_picture.webp')
+            ->toMediaCollection(EnumTypeMedia::PROFILE_PICTURE->value);
+
+        DB::enableQueryLog();
+        $before = getQuiz($member)['quiz'];
+        $userMediaQueries = collect(DB::getQueryLog())->filter(
+            fn (array $query) => str_contains($query['query'], '`media`') && in_array(User::class, $query['bindings'], true)
+        );
+        DB::disableQueryLog();
+
+        $options = collect($before['options']);
+        $default = asset('storage/default/profile_picture.webp');
+
+        expect($before['result'])->toBeNull()
+            ->and($options->pluck('id')->all())->toBe($quiz->option_user_ids)
+            ->and($options->pluck('profile_image')->all())->toBe([$default, $photo->getUrl(), $default])
+            ->and($userMediaQueries)->toHaveCount(1);
+
+        $after = answerQuiz($member, $quiz->id, $first)->assertOk()->json('data.quiz');
+        expect($after['options'])->toBe($before['options']);
+
+        // A deleted member is skipped, the others keep their order.
+        User::whereKey($first)->delete();
+        expect(collect(getQuiz($member)['quiz']['options'])->pluck('id')->all())->toBe(array_slice($quiz->option_user_ids, 1));
     });
 
     it('removes photo copies older than 30 days and keeps the quizzes', function () {

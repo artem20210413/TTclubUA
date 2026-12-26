@@ -6,9 +6,13 @@ use App\Eloquent\MentionEloquent;
 // Убедитесь, что путь верный
 use App\Enum\EnumTelegramEvents;
 use App\Models\Car;
+use App\Notifications\AdHocMessageNotification;
+use App\Notifications\Support\TelegramMessagePayload;
+use App\Notifications\Support\TelegramRecipients;
 use App\Services\Telegram\TelegramBotHelpers;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 
 class SendingStatisticsMention extends Command
 {
@@ -105,11 +109,27 @@ class SendingStatisticsMention extends Command
 
             $this->info('Дані зібрано та відправлено в чергу обробки!');
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Ошибка при отправке статистики ТТ Клуба: '.$e->getMessage());
             $this->error('Что-то пошло не так. Проверь логи.');
+            $this->notifySystemError('Щомісячний звіт «Фа-Фа» не сформовано: '.$e->getMessage());
         }
     }
+
+    private function notifySystemError(string $message): void
+    {
+        try {
+            Notification::send(
+                TelegramRecipients::routes(EnumTelegramEvents::SYSTEM_ERRORS->getIds()),
+                new AdHocMessageNotification(new TelegramMessagePayload(
+                    text: '⚠️ '.htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+                )),
+            );
+        } catch (\Throwable $e) {
+            Log::error('Не вдалося сповістити чат системних помилок: '.$e->getMessage());
+        }
+    }
+
     //    public function handle()
     //    {
     //        $this->info('Начинаю сбор статистики за прошлый месяц...');

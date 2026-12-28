@@ -484,15 +484,15 @@ describe('score', function () {
         pastQuiz('2026-12-01', $leaders->mapWithKeys(fn (User $user) => [$user->id => 1])->all() + [$last->id => 0, $inactive->id => 3]);
         pastQuiz('2026-12-02', $leaders->mapWithKeys(fn (User $user) => [$user->id => 1])->all() + [$last->id => 1]);
 
-        expect(getQuiz($last)['me'])->toBe(['points' => 1, 'place' => 21, 'tries' => 2, 'tries_place' => 1, 'streak' => 3])
+        expect(getQuiz($last)['me'])->toBe(['points' => 1, 'place' => 2, 'tries' => 2, 'tries_place' => 1, 'streak' => 3])
             ->and(getQuiz($leaders[0])['me']['place'])->toBe(1);
 
         $stats = quizStats($last);
         expect($stats['top_points'])->toHaveCount(21)
             ->and($stats['top_tries'])->toHaveCount(21)
             ->and($stats['best_streaks'])->toHaveCount(21)
-            ->and($stats['my'])->toMatchArray(['points' => 1, 'place' => 21, 'total_points' => 4])
-            ->and($stats['top_points'][20])->toMatchArray(['place' => 21, 'points' => 1, 'tries' => 2])
+            ->and($stats['my'])->toMatchArray(['points' => 1, 'place' => 2, 'total_points' => 4])
+            ->and($stats['top_points'][20])->toMatchArray(['place' => 2, 'points' => 1, 'tries' => 2])
             ->and($stats['top_points'][20]['user']['id'])->toBe($last->id)
             ->and(collect($stats['top_points'])->pluck('user.id'))->not->toContain($inactive->id);
     });
@@ -527,9 +527,17 @@ describe('statistics', function () {
         $stats = quizStats($a);
         $rows = fn (string $list) => collect($stats[$list])->map(fn ($row) => [$row['place'], $row['user']['name'], $row['points'], $row['tries']])->all();
 
-        expect($rows('top_points'))->toBe([[1, 'Андрій', 3, 3], [1, 'Борис', 3, 3], [1, 'Віктор', 3, 1], [4, 'Галина', 0, 3]])
-            ->and($rows('top_tries'))->toBe([[1, 'Андрій', 3, 3], [1, 'Борис', 3, 3], [1, 'Галина', 0, 3], [4, 'Віктор', 3, 1]])
+        expect($rows('top_points'))->toBe([[1, 'Андрій', 3, 3], [1, 'Борис', 3, 3], [1, 'Віктор', 3, 1], [2, 'Галина', 0, 3]])
+            ->and($rows('top_tries'))->toBe([[1, 'Андрій', 3, 3], [1, 'Борис', 3, 3], [1, 'Галина', 0, 3], [2, 'Віктор', 3, 1]])
             ->and(array_keys($stats['top_points'][0]['user']))->toBe(['id', 'name', 'profile_image']);
+    });
+
+    it('does not skip places after shared ones', function () {
+        $users = collect(['А', 'Б', 'В', 'Г', 'Д'])->map(fn (string $name) => quizMember(['name' => $name]));
+        pastQuiz('2026-12-01', $users->pluck('id')->combine([3, 3, 1, 1, 0])->all());
+
+        expect(collect(quizStats($users[0])['top_points'])->pluck('place')->all())->toBe([1, 1, 2, 2, 3])
+            ->and(getQuiz($users[4])['me']['place'])->toBe(3);
     });
 
     it('shows everyone who played last month', function () {
@@ -541,7 +549,7 @@ describe('statistics', function () {
 
         $rows = collect(quizStats($users[0])['last_month'])->map(fn ($row) => [$row['place'], $row['user']['name']])->all();
 
-        expect($rows)->toBe([[1, 'А'], [2, 'Б'], [3, 'В'], [3, 'Г'], [5, 'Д']]);
+        expect($rows)->toBe([[1, 'А'], [2, 'Б'], [3, 'В'], [3, 'Г'], [4, 'Д']]);
     });
 
     it('shows all-time records of active members only', function () {

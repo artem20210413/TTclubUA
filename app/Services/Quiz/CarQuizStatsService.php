@@ -155,7 +155,7 @@ class CarQuizStatsService
 
     /**
      * Sorts rows by $key, then by $tieBreaker (the sort is stable, so then by name) and adds places.
-     * Rows with equal $key share a place: 1, 2, 2, 4.
+     * Rows with equal $key share a place, and no place is skipped: 1, 2, 2, 3.
      */
     private function ranked(Collection $rows, string $key, ?string $tieBreaker = null): Collection
     {
@@ -165,9 +165,9 @@ class CarQuizStatsService
         return $rows
             ->sort(fn (array $a, array $b) => [$b[$key], $b[$tieBreaker] ?? 0] <=> [$a[$key], $a[$tieBreaker] ?? 0])
             ->values()
-            ->map(function (array $row, int $index) use ($key, &$place, &$previous) {
+            ->map(function (array $row) use ($key, &$place, &$previous) {
                 if ($row[$key] !== $previous) {
-                    $place = $index + 1;
+                    $place++;
                     $previous = $row[$key];
                 }
 

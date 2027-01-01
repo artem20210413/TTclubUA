@@ -21,7 +21,12 @@ class DrawController extends Controller
 {
     public function index()
     {
-        $draws = Draw::orderBy('created_at', 'desc')->paginate(15);
+        // Past draws go last: the list is paged, so the app cannot group them itself.
+        $draws = Draw::query()
+            ->orderByRaw('status IN (?, ?)', [DrawStatus::FINISHED->value, DrawStatus::CANCELLED->value])
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate(15);
 
         return success(data: DrawResource::collection($draws));
     }

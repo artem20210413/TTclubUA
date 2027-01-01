@@ -110,7 +110,8 @@ class CarController extends Controller
             $q->whereIn('color_id', explode(',', $colorIds));
         }
 
-        $q->orderBy('created_at', 'desc');
+        // Many cars share created_at (bulk import): without id the pages would overlap.
+        $q->orderBy('created_at', 'desc')->orderBy('id', 'desc');
         $cars = $q->paginate($request->perPage ?? 15);
 
         return success(data: CarWithUserResource::collection($cars));

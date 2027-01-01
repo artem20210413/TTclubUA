@@ -17,8 +17,11 @@ class CarEloquent
         if (!$search) return $query;
 
         $searchLicense = formatNormalizePlateNumber($search);
-        $query->where('license_plate', 'like', "%{$searchLicense}%")
-            ->orWhere('personalized_license_plate', 'like', "%{$searchLicense}%");
+
+        // Grouped, otherwise the OR cancels every filter added to the query afterwards.
+        $query->where(fn (Builder $q) => $q
+            ->where('license_plate', 'like', "%{$searchLicense}%")
+            ->orWhere('personalized_license_plate', 'like', "%{$searchLicense}%"));
 
         return $query;
     }

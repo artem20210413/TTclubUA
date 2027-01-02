@@ -35,8 +35,13 @@ trait HandlesAutoriaRejections
             ], $query));
         } catch (ConnectionException|TransferException $e) {
             // No previous: the nested Guzzle exception has the same URL, and the log prints it too.
-            throw new ConnectionException(preg_replace('/(api_key=)[^&\s]+/', '$1***', $e->getMessage()));
+            throw new ConnectionException($this->maskApiKey($e->getMessage()));
         }
+    }
+
+    protected function maskApiKey(string $text): string
+    {
+        return str_replace((string) config('services.autoria.api_key'), '***', $text);
     }
 
     /**
@@ -45,7 +50,7 @@ trait HandlesAutoriaRejections
     protected function logRejection(Response $response, string $request, string $level = 'warning'): void
     {
         Log::log($level, "AUTO.RIA відхилив запит ({$request}): HTTP {$response->status()}", [
-            'body' => Str::limit($response->body(), 1000),
+            'body' => Str::limit($this->maskApiKey($response->body()), 1000),
         ]);
     }
 

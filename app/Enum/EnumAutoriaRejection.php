@@ -15,15 +15,17 @@ enum EnumAutoriaRejection: string
     case UNKNOWN = 'unknown';
 
     /**
-     * Key problems come as {"error":{"code":"API_KEY_DISABLED|API_KEY_INVALID|API_KEY_MISSING",…}},
-     * an exhausted package as {"error":"У Вашому пакеті закінчились запити. …"}.
+     * Key problems come as {"error":{"code":"API_KEY_…",…}}, an exhausted package as
+     * {"error":"У Вашому пакеті закінчились запити. …"}. Only the codes that a new key fixes are
+     * listed: a code we have not seen must not get a wrong advice.
      */
     public static function fromResponse(Response $response): self
     {
         $error = $response->json('error');
+        $keyCodes = ['API_KEY_DISABLED', 'API_KEY_INVALID', 'API_KEY_MISSING'];
 
         return match (true) {
-            is_array($error) && Str::startsWith($error['code'] ?? null, 'API_KEY_') => self::KEY_REJECTED,
+            in_array($response->json('error.code'), $keyCodes, true) => self::KEY_REJECTED,
             is_string($error) && Str::contains($error, 'закінчились запити') => self::PACKAGE_EXHAUSTED,
             default => self::UNKNOWN,
         };

@@ -127,7 +127,7 @@ class SearchCarsJob implements ShouldQueue
             return $this->release(now()->addMinutes(60));
         }
 
-        // 403 — пакет вичерпано або ключ відхилено: без повторів, сповіщення раз на день
+        // 403 — пакет вичерпано або ключ відхилено: без повторів, сповіщення раз на день для кожної причини
         if ($response->status() === 403) {
             $this->failAccessDenied($response, "пошук, сторінка {$this->page}");
 

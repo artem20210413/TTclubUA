@@ -37,7 +37,7 @@ class SyncCarDetailJob implements ShouldQueue
             return $this->release(600);
         }
 
-        // 403 — пакет вичерпано або ключ відхилено: без повторів, сповіщення раз на день
+        // 403 — пакет вичерпано або ключ відхилено: без повторів, сповіщення раз на день для кожної причини
         if ($response->status() === 403) {
             $this->failAccessDenied($response, "оголошення {$this->externalId}");
 
@@ -55,7 +55,7 @@ class SyncCarDetailJob implements ShouldQueue
             Log::error('AUTO.RIA API Error', [
                 'id' => $this->externalId,
                 'status' => $response->status(),
-                'body' => $response->body(), // Тут ми побачимо реальну причину від RIA
+                'body' => $this->maskApiKey($response->body()), // Тут ми побачимо реальну причину від RIA
             ]);
 
             throw new \Exception("Detail API failed for ID {$this->externalId}");

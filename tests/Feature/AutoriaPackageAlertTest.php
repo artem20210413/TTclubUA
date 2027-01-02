@@ -84,6 +84,7 @@ it('says the reason is unknown when the 403 answer is not recognized', function 
 })->with([
     'other text' => '{"error":"Forbidden"}',
     'other code' => '{"error":{"code":"OVER_LIMIT"}}',
+    'other key code' => '{"error":{"code":"API_KEY_UNAUTHORIZED"}}',
     'no code' => '{"error":{"message":"Forbidden"}}',
     'not JSON' => '<html><body>403 Forbidden</body></html>',
     'empty' => '',
@@ -110,7 +111,7 @@ it('alerts about the key even if the package alert was sent the same day', funct
 });
 
 it('sends only one alert a day however many jobs get 403', function () {
-    fakeAutoria(403);
+    fakeAutoria(403, AUTORIA_PACKAGE_EXHAUSTED);
     $this->telegram->shouldReceive('sendMessage')->once()->andReturn([]);
 
     runAutoriaJob(new SearchCarsJob);
@@ -119,8 +120,10 @@ it('sends only one alert a day however many jobs get 403', function () {
 });
 
 it('alerts again on the next day while the package is still exhausted', function () {
-    fakeAutoria(403);
-    $this->telegram->shouldReceive('sendMessage')->twice()->andReturn([]);
+    fakeAutoria(403, AUTORIA_PACKAGE_EXHAUSTED);
+    $this->telegram->shouldReceive('sendMessage')->twice()
+        ->withArgs(fn (array $params) => str_contains($params['text'], 'закінчився пакет запитів'))
+        ->andReturn([]);
 
     runAutoriaJob(new SearchCarsJob);
     runAutoriaJob(new SearchCarsJob);
@@ -252,6 +255,23 @@ it('keeps the API key out of network errors', function (SearchCarsJob|SyncCarDet
     'broken transfer' => [fn (string $message) => fn () => throw new RequestException($message, new Request('GET', 'https://developers.ria.com/auto/x?api_key=test-key&page=0'))],
 ]);
 
+it('keeps the API key out of logged AUTO.RIA answers', function (int $status) {
+    Log::spy();
+    fakeAutoria($status, 'Cannot open /auto/info?back=%3Fapi_key%3Dtest-key');
+    $this->telegram->shouldReceive('sendMessage')->andReturn([]);
+
+    try {
+        runAutoriaJob(new SyncCarDetailJob(101));
+    } catch (Exception) {
+        // 500 кидає виняток для повтору; тут важливий лише запис у лозі.
+    }
+
+    $isMasked = fn (array $context) => ($context['body'] ?? null) === 'Cannot open /auto/info?back=%3Fapi_key%3D***';
+    $status === 500
+        ? Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context = []) => $isMasked($context))->once()
+        : Log::shouldHaveReceived('log')->withArgs(fn (string $level, string $message, array $context = []) => $isMasked($context))->once();
+})->with([403, 429, 500]);
+
 it('still sends the API key and the query to AUTO.RIA', function () {
     Http::fake(['developers.ria.com/*' => Http::response('', 404)]);
 
@@ -265,8 +285,17 @@ it('sends the page and the filters with the search', function () {
 
     runAutoriaJob(new SearchCarsJob(page: 2));
 
-    Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://developers.ria.com/auto/search?')
-        && $request['api_key'] === 'test-key'
-        && $request['page'] == 2
-        && $request['countpage'] == 100);
+    Http::assertSent(function ($request) {
+        [$url, $query] = explode('?', $request->url());
+        parse_str($query, $params);
+
+        return $url === 'https://developers.ria.com/auto/search' && $params == [
+            'api_key' => 'test-key',
+            'page' => '2',
+            'category_id' => '1',
+            'countpage' => '100',
+            'marka_id' => ['6', '6', '6'],
+            'model_id' => ['1837', '33483', '3452'],
+        ];
+    });
 });

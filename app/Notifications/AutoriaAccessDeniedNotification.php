@@ -28,6 +28,7 @@ class AutoriaAccessDeniedNotification extends Notification
         return new TelegramMessagePayload(
             text: TelegramBotHelpers::renderTemplate($template.'.message'),
             buttons: [__('telegram.'.$template.'.button') => $this->reason->cabinetUrl()],
+            disableWebPagePreview: true,
         );
     }
 }

@@ -2,10 +2,17 @@
 
 use App\Jobs\Autoria\SearchCarsJob;
 use App\Jobs\Autoria\SyncCarDetailJob;
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Psr7\Request;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Telegram\Bot\Api;
+
+// Real AUTO.RIA answers from the production log.
+const AUTORIA_PACKAGE_EXHAUSTED = '{"error":"У Вашому пакеті закінчились запити. Ви не можете робити запити на це API"}';
+const AUTORIA_KEY_DISABLED = '{"error":{"code":"API_KEY_DISABLED","message":"The api_key supplied has been disabled. Contact us at https://developers.ria.com/contact/ for assistance"}}';
 
 beforeEach(function () {
     config([
@@ -22,14 +29,15 @@ function fakeAutoria(int $status, string $body = '{"error":"test"}'): void
     Http::fake(['developers.ria.com/*' => Http::response($body, $status)]);
 }
 
-function isAutoriaPackageAlert(array $params): bool
+function isAutoriaAlert(array $params, string $text, string $button, string $url): bool
 {
-    $button = json_decode($params['reply_markup'] ?? '', true)['inline_keyboard'][0][0] ?? [];
+    $sentButton = json_decode($params['reply_markup'] ?? '', true)['inline_keyboard'][0][0] ?? [];
 
     return $params['chat_id'] === 'errors-chat'
         && str_contains($params['text'], 'AUTO.RIA: синхронізацію авто зупинено')
-        && ($button['text'] ?? null) === '🔄 Продовжити пакет'
-        && ($button['url'] ?? null) === 'https://developers.ria.com/payment/';
+        && str_contains($params['text'], $text)
+        && ($sentButton['text'] ?? null) === $button
+        && ($sentButton['url'] ?? null) === $url;
 }
 
 function runAutoriaJob(SearchCarsJob|SyncCarDetailJob $job): SearchCarsJob|SyncCarDetailJob
@@ -42,11 +50,63 @@ function runAutoriaJob(SearchCarsJob|SyncCarDetailJob $job): SearchCarsJob|SyncC
 
 // US1 — admins are told when the AUTO.RIA package runs out
 
-it('alerts the system-errors chat with a renew button when AUTO.RIA rejects the search with 403', function () {
-    fakeAutoria(403);
-    $this->telegram->shouldReceive('sendMessage')->once()->withArgs(fn (array $params) => isAutoriaPackageAlert($params))->andReturn([]);
+it('alerts the system-errors chat with a renew button when the package is exhausted', function () {
+    fakeAutoria(403, AUTORIA_PACKAGE_EXHAUSTED);
+    $this->telegram->shouldReceive('sendMessage')->once()
+        ->withArgs(fn (array $params) => isAutoriaAlert($params, 'закінчився пакет запитів', '🔄 Продовжити пакет', 'https://developers.ria.com/payment/')
+            && ! str_contains($params['text'], 'AUTORIA_API_KEY'))
+        ->andReturn([]);
 
     runAutoriaJob(new SearchCarsJob);
+});
+
+it('asks to replace the key, not to renew the package, when AUTO.RIA rejects the API key', function (string $body) {
+    fakeAutoria(403, $body);
+    $this->telegram->shouldReceive('sendMessage')->once()
+        ->withArgs(fn (array $params) => isAutoriaAlert($params, 'AUTORIA_API_KEY', '🔑 Відкрити кабінет', 'https://developers.ria.com/account/')
+            && ! str_contains($params['text'], 'закінчився пакет'))
+        ->andReturn([]);
+
+    runAutoriaJob(new SearchCarsJob);
+})->with([
+    'disabled' => AUTORIA_KEY_DISABLED,
+    'invalid' => '{"error":{"code":"API_KEY_INVALID","message":"An invalid api_key was supplied. Get one at https://developers.ria.com"}}',
+    'missing' => '{"error":{"code":"API_KEY_MISSING","message":"No api_key was supplied. Get one at https://developers.ria.com"}}',
+]);
+
+it('says the reason is unknown when the 403 answer is not recognized', function (string $body) {
+    fakeAutoria(403, $body);
+    $this->telegram->shouldReceive('sendMessage')->once()
+        ->withArgs(fn (array $params) => isAutoriaAlert($params, 'причину розпізнати не вдалося', '🔎 Відкрити кабінет', 'https://developers.ria.com/account/'))
+        ->andReturn([]);
+
+    runAutoriaJob(new SearchCarsJob)->assertFailed();
+})->with([
+    'other text' => '{"error":"Forbidden"}',
+    'other code' => '{"error":{"code":"OVER_LIMIT"}}',
+    'no code' => '{"error":{"message":"Forbidden"}}',
+    'not JSON' => '<html><body>403 Forbidden</body></html>',
+    'empty' => '',
+]);
+
+it('alerts about the key even if the package alert was sent the same day', function () {
+    Http::fakeSequence('developers.ria.com/*')
+        ->push(AUTORIA_PACKAGE_EXHAUSTED, 403)
+        ->push(AUTORIA_KEY_DISABLED, 403)
+        ->push(AUTORIA_KEY_DISABLED, 403);
+    $texts = [];
+    $this->telegram->shouldReceive('sendMessage')->twice()->andReturnUsing(function (array $params) use (&$texts) {
+        $texts[] = $params['text'];
+
+        return [];
+    });
+
+    runAutoriaJob(new SearchCarsJob);
+    runAutoriaJob(new SearchCarsJob);
+    runAutoriaJob(new SearchCarsJob);
+
+    expect($texts[0])->toContain('закінчився пакет запитів')
+        ->and($texts[1])->toContain('AUTORIA_API_KEY');
 });
 
 it('sends only one alert a day however many jobs get 403', function () {
@@ -169,4 +229,44 @@ it('keeps only an excerpt of a long AUTO.RIA response in the log', function () {
     Log::shouldHaveReceived('log')
         ->withArgs(fn (string $level, string $message, array $context = []) => ($context['body'] ?? null) === str_repeat('x', 1000).'...')
         ->once();
+});
+
+// The API key is part of the URL, and cURL prints the URL in its errors
+
+it('keeps the API key out of network errors', function (SearchCarsJob|SyncCarDetailJob $job, Closure $failure) {
+    Http::fake(['developers.ria.com/*' => $failure('cURL error 28: Connection timed out for https://developers.ria.com/auto/x?api_key=test-key&page=0')]);
+    $this->telegram->shouldNotReceive('sendMessage');
+
+    try {
+        runAutoriaJob($job);
+        $this->fail('Очікували виняток');
+    } catch (ConnectionException $e) {
+        expect($e->getMessage())->toContain('cURL error 28')->toContain('api_key=***&page=0')
+            ->and((string) $e)->not->toContain('test-key');
+    }
+})->with([
+    'search' => fn () => new SearchCarsJob,
+    'listing details' => fn () => new SyncCarDetailJob(101),
+])->with([
+    'connection error' => [fn (string $message) => Http::failedConnection($message)],
+    'broken transfer' => [fn (string $message) => fn () => throw new RequestException($message, new Request('GET', 'https://developers.ria.com/auto/x?api_key=test-key&page=0'))],
+]);
+
+it('still sends the API key and the query to AUTO.RIA', function () {
+    Http::fake(['developers.ria.com/*' => Http::response('', 404)]);
+
+    runAutoriaJob(new SyncCarDetailJob(101));
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://developers.ria.com/auto/info?api_key=test-key&auto_id=101');
+});
+
+it('sends the page and the filters with the search', function () {
+    fakeAutoria(429);
+
+    runAutoriaJob(new SearchCarsJob(page: 2));
+
+    Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://developers.ria.com/auto/search?')
+        && $request['api_key'] === 'test-key'
+        && $request['page'] == 2
+        && $request['countpage'] == 100);
 });

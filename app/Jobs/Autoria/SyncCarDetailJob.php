@@ -9,7 +9,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class SyncCarDetailJob implements ShouldQueue
@@ -29,12 +28,7 @@ class SyncCarDetailJob implements ShouldQueue
 
     public function handle()
     {
-        $apiKey = config('services.autoria.api_key');
-
-        $response = Http::get('https://developers.ria.com/auto/info', [
-            'api_key' => $apiKey,
-            'auto_id' => $this->externalId,
-        ]);
+        $response = $this->getFromAutoria('info', ['auto_id' => $this->externalId]);
 
         if ($response->status() === 429) {
             // Если получили "Too Many Requests", возвращаем в очередь через 10 минут

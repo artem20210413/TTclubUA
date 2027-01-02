@@ -80,7 +80,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class SearchCarsJob implements ShouldQueue
@@ -117,10 +116,7 @@ class SearchCarsJob implements ShouldQueue
 
     public function handle()
     {
-        $apiKey = config('services.autoria.api_key');
-
-        $response = Http::get('https://developers.ria.com/auto/search', array_merge([
-            'api_key' => $apiKey,
+        $response = $this->getFromAutoria('search', array_merge([
             'page' => $this->page, // Додаємо поточну сторінку
         ], $this->filters));
 
